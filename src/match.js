@@ -870,8 +870,7 @@ function snapshot(m, humanSide) {
     },
     outcome: m.outcome,
     reveal: m.reveal,
-    humanCount: m.humanCount,
-    history: m.history.slice()
+    humanCount: m.humanCount
   };
 }
 

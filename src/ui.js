@@ -813,7 +813,8 @@ function drawHandover(app) {
   const ctx = app.ctx;
   const W = app.W;
   const H = app.H;
-  ctx.fillStyle = 'rgba(3,5,9,0.9)';
+  // 交接必须完全遮住上一方的动作/守势/口香糖，只保留遮罩与按钮的点击。
+  ctx.fillStyle = '#05070b';
   ctx.fillRect(0, 0, W, H);
   hit(app, 0, 0, W, H, function () {});
   const x = 24;

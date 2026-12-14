@@ -114,6 +114,66 @@ function spendTolerance(save) {
   }
 }
 
+function spendStrength(save) {
+  const strengthIds = talent.NODES.filter(function (n) { return n.kind === 'strength'; })
+    .map(function (n) { return n.id; });
+  let guard = 0;
+  while (save.talent.points > 0 && guard < 100) {
+    guard++;
+    let target = null;
+    let best = 99;
+    for (let i = 0; i < strengthIds.length; i++) {
+      const id = strengthIds[i];
+      const node = talent.nodeById(id);
+      if (!talent.groupUnlocked(save, node.part)) continue;
+      const lv = talent.levelOf(save, id);
+      if (lv >= talent.MAX_NODE_LEVEL) continue;
+      if (lv < best) { best = lv; target = id; }
+    }
+    if (!target) break;
+    const r = talent.up(save, target);
+    if (!r.ok) break;
+  }
+}
+
+function talentBuild(kind) {
+  const save = { progress: { cleared: ['1-1'] }, talent: { points: 5, nodes: {} } };
+  const id = kind === 'strength' ? 'face_press' : 'face_skin';
+  for (let i = 0; i < 5; i++) talent.up(save, id);
+  return talent.createForPlayer(save);
+}
+
+// 单次贴脸、未守脸：验证强度是增伤、容错是减伤（只读构造，不写存档）。
+function probeFaceHit(talentObj, defendMode) {
+  const level = {
+    id: 'probe', title: 'probe', actions: ['face', 'roar', 'gaze', 'spine', 'advance', 'retreat'],
+    guardParts: [], gum: false, startGap: 2, retreat: 2, humans: 0
+  };
+  const m = matchApi.makeMatch({
+    level: level, mode: 'pve', playerName: '白爪', oppName: '黑尾', seed: 1,
+    talent: talentObj
+  });
+  matchApi.startBeat(m);
+  if (!defendMode) {
+    matchApi.submit(m, 'B', { action: 'stand', guard: [], gum: false, faceTarget: 'face', gazeTarget: 'throat' });
+    const before = m.players.B.fear;
+    matchApi.submit(m, 'A', { action: 'face', guard: [], gum: false, faceTarget: 'throat', gazeTarget: 'throat' });
+    return Math.round((m.players.B.fear - before) * 10) / 10;
+  }
+  matchApi.submit(m, 'A', { action: 'stand', guard: [], gum: false, faceTarget: 'face', gazeTarget: 'throat' });
+  const before = m.players.A.fear;
+  matchApi.submit(m, 'B', { action: 'face', guard: [], gum: false, faceTarget: 'face', gazeTarget: 'throat' });
+  return Math.round((m.players.A.fear - before) * 10) / 10;
+}
+
+function runTalentProbe() {
+  return {
+    base: probeFaceHit(null, false),
+    strength: probeFaceHit(talentBuild('strength'), false),
+    tolerance: probeFaceHit(talentBuild('tolerance'), true)
+  };
+}
+
 /* ---------- 1-1 连续 1000 局 ---------- */
 
 function runFirst() {
@@ -273,6 +333,7 @@ function runCampaigns(opts) {
           });
           if (rec.totalStarBonus) totalStarBonus++;
           if (build === 'tolerance') spendTolerance(save);
+          else if (build === 'strength') spendStrength(save);
           cleared = true;
           // 刷星：首次通关后重打，取最佳；budget=0 表示不刷。
           let bestStar = winStars;
@@ -296,6 +357,7 @@ function runCampaigns(opts) {
             });
             if (rrec.totalStarBonus) totalStarBonus++;
             if (build === 'tolerance') spendTolerance(save);
+            else if (build === 'strength') spendStrength(save);
           }
         } else if (o.double && !level.noRematch && !doubleUsed) {
           doubleUsed = true;
@@ -433,8 +495,10 @@ if (MODE === 'all' || MODE === 'stars') out.stars = runStars();
 if (MODE === 'sweep') out.sweep = runStarSweep();
 if (MODE === 'all' || MODE === 'talent') {
   out.talent = {
+    probe: runTalentProbe(),
     baselineFixed: runCampaigns({ campaigns: CAMPAIGNS, build: 'baseline', buggy: false }),
     toleranceFixed: runCampaigns({ campaigns: CAMPAIGNS, build: 'tolerance', buggy: false }),
+    strengthFixed: runCampaigns({ campaigns: CAMPAIGNS, build: 'strength', buggy: false }),
     baselineBuggy: runCampaigns({ campaigns: CAMPAIGNS, build: 'baseline', buggy: true }),
     toleranceBuggy: runCampaigns({ campaigns: CAMPAIGNS, build: 'tolerance', buggy: true })
   };
@@ -501,17 +565,24 @@ if (AS_JSON) {
   }
   if (out.talent) {
     const t = out.talent;
-    console.log('== 全通尝试：基准 vs 容错 ==');
+    if (t.probe) {
+      console.log('== 单次贴脸（未守脸）probe ==');
+      console.log('无天赋 ' + t.probe.base + ' · 强度 5 级 ' + t.probe.strength + ' · 容错 5 级（防守方）' + t.probe.tolerance);
+      console.log('');
+    }
+    console.log('== 全通尝试：基准 vs 容错 vs 强度 ==');
     console.log('| build | 符号 | 平均 | P50 | P90 | P99 | 满星章率 | 60星率 | 总星奖励 |');
     console.log('|---|---|---:|---:|---:|---:|---:|---:|---:|');
-    [t.baselineBuggy, t.toleranceBuggy, t.baselineFixed, t.toleranceFixed].forEach(function (r) {
-      console.log('| ' + r.build + ' | ' + (r.buggy ? '旧(+10%)' : '新(-10%)') + ' | ' +
+    [t.baselineBuggy, t.toleranceBuggy, t.baselineFixed, t.toleranceFixed, t.strengthFixed].forEach(function (r) {
+      const sign = r.build === 'strength' ? '新(+10%攻)' : (r.buggy ? '旧(+10%)' : '新(-10%)');
+      console.log('| ' + r.build + ' | ' + sign + ' | ' +
         r.meanAttempts.toFixed(1) + ' | ' + r.p50 + ' | ' + r.p90 + ' | ' + r.p99 + ' | ' +
         pct(r.fullChapterRate) + '% | ' + pct(r.full60Rate) + '% | ' + r.totalStarBonusAwards + ' |');
     });
     console.log('旧符号 容错−基准 = ' + (t.toleranceBuggy.meanAttempts - t.baselineBuggy.meanAttempts).toFixed(1) + ' 次');
     console.log('新符号 容错−基准 = ' + (t.toleranceFixed.meanAttempts - t.baselineFixed.meanAttempts).toFixed(1) + ' 次');
-    [t.baselineBuggy, t.toleranceBuggy, t.baselineFixed, t.toleranceFixed].forEach(function (r) {
+    console.log('新符号 强度−基准 = ' + (t.strengthFixed.meanAttempts - t.baselineFixed.meanAttempts).toFixed(1) + ' 次');
+    [t.baselineBuggy, t.toleranceBuggy, t.baselineFixed, t.toleranceFixed, t.strengthFixed].forEach(function (r) {
       console.log((r.buggy ? '旧' : '新') + '·' + r.build + ' 胜利星级 3★ ' + pct(r.starDist[3]) +
         '% / 2★ ' + pct(r.starDist[2]) + '% / 1★ ' + pct(r.starDist[1]) + '%');
     });

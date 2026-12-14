@@ -545,17 +545,23 @@ app.showResult = function () {
 
   var title = '本局结束';
   if (isHotseat) {
-    title = outcome.winner === 'A' ? (app.hotseat.p1 + ' 赢了')
-      : outcome.winner === 'B' ? (app.hotseat.p2 + ' 赢了')
-        : '双输 / 平局';
+    var hotseatBy = outcome.timeoutBy === 'beats' ? '18 拍' : '90 秒';
+    title = outcome.kind === 'timeout'
+      ? (!outcome.winner ? hotseatBy + '到 · 平局'
+        : (outcome.winner === 'A' ? app.hotseat.p1 : app.hotseat.p2) + ' 撑住了')
+      : (outcome.winner === 'A' ? (app.hotseat.p1 + ' 赢了')
+        : outcome.winner === 'B' ? (app.hotseat.p2 + ' 赢了')
+          : '双输 / 平局');
   } else if (outcome.kind === 'double_contact') {
     title = '双输 · 接触';
   } else if (outcome.kind === 'double_eye') {
     title = '双输 · 眼神交汇';
   } else if (outcome.kind === 'double_fear') {
     title = '双输 · 同拍满恐惧';
-  } else if (outcome.kind === 'timeout' && !outcome.winner) {
-    title = '平局';
+  } else if (outcome.kind === 'timeout') {
+    var timeoutBy = outcome.timeoutBy === 'beats' ? '18 拍' : '90 秒';
+    title = !outcome.winner ? timeoutBy + '到 · 平局'
+      : (outcome.winner === 'A' ? timeoutBy + '到 · 你撑住了' : timeoutBy + '到 · 黑尾撑住了');
   } else if (win) {
     title = '你把黑尾逼退了';
   } else {

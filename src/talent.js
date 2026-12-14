@@ -76,7 +76,12 @@ function reset(save) {
   return refund;
 }
 
-function multByNodes(nodes, id, levels) {
+function attackMultByNodes(levels) {
+  // 强度是增伤：等级越高，打出的恐惧越高。5 级时为 1.10。
+  return 1 + STEP * (levels || 0);
+}
+
+function defendMultByNodes(levels) {
   // 容错是减伤：等级越高，受到的恐惧越低。5 级时为 0.90。
   return Math.max(0, 1 - STEP * (levels || 0));
 }
@@ -95,12 +100,12 @@ function createForPlayer(save) {
     attackMult: function (side, action) {
       if (side !== 'A') return 1;
       const id = attackNode[action];
-      return id ? multByNodes(nodes, id, nodes[id]) : 1;
+      return id ? attackMultByNodes(nodes[id]) : 1;
     },
     defendMult: function (side, part) {
       if (side !== 'A') return 1;
       const id = defendNode[part];
-      return id ? multByNodes(nodes, id, nodes[id]) : 1;
+      return id ? defendMultByNodes(nodes[id]) : 1;
     },
     summary: function () {
       return { step: STEP, maxLevel: MAX_NODE_LEVEL, spent: spentPoints(save), points: save.talent.points };

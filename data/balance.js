@@ -1,6 +1,6 @@
 /* BESTSHA18 战斗基础配置（2026-12-14）
  * 来源：balance-fix-report.md §0 / §6.2；数值不在本文件重算。
- * 与 sim/lib/config.js 的 BESTSHA18 变体逐字段对齐；sim 默认口径不改。
+ * 与 sim/config.js 的 BESTSHA18 变体逐字段对齐；sim 默认口径不改。
  * 仅作为乘区的成长值不在这里，见 src/talent.js（占位）。
  */
 'use strict';
