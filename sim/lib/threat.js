@@ -18,6 +18,9 @@ function TOf(action, band) {
   if (action === 'roar' && band === 'near') {
     t *= config.attacks.roar.nearBandMultiplier;
   }
+  if (action === 'roar' && band === 'line' && config.attacks.roar.lineBandMultiplier !== undefined) {
+    t *= config.attacks.roar.lineBandMultiplier;
+  }
   return t;
 }
 
@@ -90,14 +93,19 @@ function selfCost(event) {
 }
 
 // 对方侧威胁：T_event × ΣS × G（移动事件无相克 C）。
+// 移动事件（上前/压线/自爆）默认与攻击一样受部位射程门控。
+// threat.movementIgnoreRange=true 时改为「逼近感」不受单部位射程门控，
+// 用于验证设计值「上前对方 +5.2 / 压线 +7.7 / 自爆 +15.1」是否被射程门控吃掉。
 function opponentThreat(event, opts) {
+  const isMovement = event === 'advance' || event === 'pressure' || event === 'selfDestruct';
+  const ignoreRange = isMovement && config.threat.movementIgnoreRange;
   return (
     TOf(event) *
     sumS(event, {
       counter: false,
       guardParts: (opts && opts.guardParts) || [],
       posture: (opts && opts.posture) || 'forward',
-      g: opts && opts.g
+      g: ignoreRange ? undefined : opts && opts.g
     })
   );
 }

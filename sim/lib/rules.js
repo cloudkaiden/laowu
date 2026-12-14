@@ -39,11 +39,17 @@ function postureAfter(action, current) {
 }
 
 function actionsForBand(band) {
-  return (config.bands[band] || []).concat(MOVES);
+  const base = config.bands[band] || [];
+  // 贴线补全：lineFull=true 时把 roar/gaze 并入贴线合法动作（相克环才能闭合）
+  const attacks = band === 'line' && config.bands.lineFull ? [...base, 'roar', 'gaze'] : base;
+  return attacks.concat(MOVES);
 }
 
 function attackLegal(action, band) {
-  return isAttack(action) && (config.bands[band] || []).includes(action);
+  if (!isAttack(action)) return false;
+  if ((config.bands[band] || []).includes(action)) return true;
+  // 贴线补全：默认只 face/spine，lineFull=true 时加入 roar/gaze，使相克环在贴线闭合。
+  return !!(config.bands.lineFull && band === 'line' && ['roar', 'gaze'].includes(action));
 }
 
 function baseFear(action, band) {
@@ -190,7 +196,9 @@ function resolveAttack(opts) {
     counter,
     guardParts,
     defenderPosture: opts.defenderPosture || 'forward',
-    gap: opts.gap,
+    // 部位距离 D = g + M + P 要真的传进威胁层：此前误传 gap，威胁层读 opts.g，
+    // 导致四攻的射程/可达判定被静默跳过（设计文档 §12.3）。attacks.rangeGate=false 可复现旧行为。
+    g: config.attacks.rangeGate === false ? undefined : opts.gap,
     postMultiplier: comboMult * markMult * roarMult
   });
   if (!tr.valid) return out;
