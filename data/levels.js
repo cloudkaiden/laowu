@@ -107,7 +107,7 @@ const LEVELS = [
     ai: 'A4', persona: 'conservative', retreat: 0
   }),
   lv('4-3', 4, 3, '贴线挑战', '贴线开局，一步就是接触；高风险短局。', {
-    teach: '贴线开局，双方同拍上前才会接触；一步就可能双输。高风险，不计入首通率。',
+    teach: '贴线开局（g=1）只是相切；任意一方上前到 g=0 就会接触。高风险，不计入首通率。',
     ai: 'A5', persona: 'aggressive', startGap: 1, challenge: true
   }),
   lv('4-4', 4, 4, '双威胁', '人类事件两次，标记与连招同时压过来。', {

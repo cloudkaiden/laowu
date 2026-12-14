@@ -9,6 +9,7 @@ const rules = require('./rules.js');
 const strings = require('../data/strings.js');
 const levelsData = require('../data/levels.js');
 const campaign = require('./campaign.js');
+const demos = require('./demo.js');
 const talents = require('./talent.js');
 const COL = R.COL;
 
@@ -242,6 +243,10 @@ function drawBrief(app) {
   R.fillRR(ctx, 16, teachY, W - 32, teachH, 12, 'rgba(90,215,255,0.05)');
   R.strokeRR(ctx, 16, teachY, W - 32, teachH, 12, 'rgba(90,215,255,0.16)', 1);
   R.txt(ctx, app.save.settings.tutorial ? '本关只教一件事' : '教学提示已关闭', 28, teachY + 18, 9, app.save.settings.tutorial ? COL.cyan : COL.faint, 'left', '700');
+  if (demos.hasDemo(lv.id)) {
+    R.txt(ctx, '教学示范 ▸', W - 28, teachY + 18, 8.5, COL.orange, 'right', '700');
+    hit(app, W - 100, teachY + 6, 72, 18, function () { app.openDemo(lv.id, 'brief'); });
+  }
   const teachText = app.save.settings.tutorial ? lv.teach : '可在设置里重新开启教学提示；本关目标仍是「' + lv.title + '」。';
   const lines = R.wrap(ctx, teachText, W - 56, 9.6, '400');
   for (let i = 0; i < lines.length && i < (tiny ? 3 : 4); i++) {
@@ -1097,6 +1102,17 @@ function drawCodex(app) {
   const totalPages = Math.ceil(strings.HELP.length / perPage);
   const start = page * perPage;
   let y = 118;
+  if (page === 0) {
+    const demoIds = demos.ids();
+    const bw = (W - 32 - 8) / 2;
+    for (let i = 0; i < demoIds.length; i++) {
+      const id = demoIds[i];
+      btn(app, 16 + i * (bw + 8), 108, bw, 30, '示范 ' + id + (id === '3-4' ? ' 接触' : ' 贴线'), '固定脚本 · 不计分', COL.orange, {
+        onTap: function () { app.openDemo(id, 'codex'); }
+      });
+    }
+    y = 148;
+  }
   for (let i = start; i < Math.min(strings.HELP.length, start + perPage); i++) {
     R.txt(ctx, strings.HELP[i][0], 18, y, 9.5, COL.green, 'left', '700');
     y += 15;
@@ -1115,6 +1131,93 @@ function drawCodex(app) {
   R.txt(ctx, (page + 1) + ' / ' + totalPages, W / 2, by + 19, 9, COL.faint, 'center', '500');
   btn(app, W - 116, by, 100, 38, page < totalPages - 1 ? '下一页' : '·', '', COL.dim, {
     disabled: page >= totalPages - 1, onTap: function () { app.codexPage = Math.min(totalPages - 1, page + 1); }
+  });
+}
+
+/* ---------- 教学示范 ---------- */
+
+function drawDemo(app) {
+  const ctx = app.ctx;
+  const W = app.W;
+  const H = app.H;
+  const demo = demos.getDemo(app.demoId);
+  if (!demo) { app.go('codex'); return; }
+  const tiny = H < 520;
+  const stepIndex = Math.min(app.demoStep, demo.steps.length);
+  const done = stepIndex >= demo.steps.length;
+  const step = demo.steps[Math.min(stepIndex, demo.steps.length - 1)];
+  const gap = done ? 0 : step.gap;
+
+  topBar(app, '教学示范', '返回');
+  R.txt(ctx, demo.title, 18, tiny ? 64 : 72, tiny ? 16 : 20, COL.text, 'left', '800');
+  R.txt(ctx, demo.levelTitle, 18, tiny ? 84 : 96, 9, COL.dim, 'left', '500');
+  R.txt(ctx, '不计分 · 不入统计', W - 14, tiny ? 64 : 72, 8.5, COL.faint, 'right', '600');
+
+  // 站位示意：只画固定脚本里的 g，不接对局引擎
+  const cy = tiny ? 132 : (H < 600 ? 160 : 188);
+  const scale = tiny ? 0.74 : 0.88;
+  const off = (tiny ? 30 : 38) + gap * (tiny ? 18 : 22);
+  const lx = W / 2 - off;
+  const rx = W / 2 + off;
+  ctx.fillStyle = 'rgba(90,215,255,0.05)';
+  ctx.beginPath();
+  ctx.ellipse(W / 2, cy + 40, off + 26, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  R.drawCat(ctx, { x: lx, y: cy, facing: 1, body: '#f4dfbe', accent: COL.cyan, fear: 0, idx: 0, scale: scale });
+  R.drawCat(ctx, { x: rx, y: cy, facing: -1, body: '#aeb9c9', accent: '#ffb054', fear: 0, idx: 1, scale: scale });
+  const bandName = gap >= 4 ? '远带' : (gap === 3 ? '中带' : (gap === 2 ? '近带' : (gap === 1 ? '贴线' : '接触')));
+  const bandColor = gap === 0 ? COL.red : (gap === 1 ? COL.orange : COL.cyan);
+  R.fillRR(ctx, W / 2 - 52, cy + (tiny ? 44 : 52), 104, 18, 9, 'rgba(255,255,255,0.05)');
+  R.txt(ctx, 'g=' + gap + ' · ' + bandName, W / 2, cy + (tiny ? 53 : 61), 9.5, bandColor, 'center', '700');
+
+  // 本步双方动作
+  const cardsY = cy + (tiny ? 74 : 88);
+  const cardW = (W - 24 - 8) / 2;
+  const cardH = tiny ? 38 : 44;
+  for (let i = 0; i < 2; i++) {
+    const side = i === 0 ? 'A' : 'B';
+    const label = i === 0 ? step.a : step.b;
+    const x = 12 + i * (cardW + 8);
+    R.fillRR(ctx, x, cardsY, cardW, cardH, 9, side === 'A' ? 'rgba(90,215,255,0.06)' : 'rgba(255,176,84,0.06)');
+    R.strokeRR(ctx, x, cardsY, cardW, cardH, 9, side === 'A' ? 'rgba(90,215,255,0.3)' : 'rgba(255,176,84,0.3)', 1);
+    R.txt(ctx, side === 'A' ? '白爪' : '黑尾', x + 8, cardsY + (tiny ? 13 : 15), 8, side === 'A' ? COL.cyan : COL.orange, 'left', '700');
+    R.txt(ctx, label, x + 8, cardsY + (tiny ? 28 : 33), tiny ? 10 : 11.5, COL.text, 'left', '700');
+  }
+
+  // 说明或双输结果
+  const noteY = cardsY + (tiny ? 50 : 60);
+  if (!done) {
+    const lines = R.wrap(ctx, step.note, W - 40, 9, '400');
+    for (let i = 0; i < lines.length && i < 3; i++) R.txt(ctx, lines[i], 20, noteY + i * 13, 9, COL.dim, 'left', '400');
+    R.txt(ctx, '第 ' + (stepIndex + 1) + ' / ' + demo.steps.length + ' 步', W - 14, noteY, 8.5, COL.faint, 'right', '600');
+  } else {
+    R.fillRR(ctx, 16, noteY - 6, W - 32, 64, 10, 'rgba(255,93,115,0.08)');
+    R.strokeRR(ctx, 16, noteY - 6, W - 32, 64, 10, 'rgba(255,93,115,0.3)', 1);
+    R.txt(ctx, demo.result.title, 28, noteY + 14, 13, COL.red, 'left', '800');
+    const lines = R.wrap(ctx, demo.result.reason, W - 56, 8.8, '400');
+    for (let i = 0; i < lines.length && i < 2; i++) R.txt(ctx, lines[i], 28, noteY + 32 + i * 12, 8.8, COL.dim, 'left', '400');
+    R.txt(ctx, '本局作废 · 不计分 · 不入统计', W - 28, noteY + 14, 8, COL.yellow, 'right', '600');
+  }
+
+  R.txt(ctx, '示范为固定脚本，不产生对局记录。', W / 2, H - (tiny ? 104 : 116), 8, COL.faint, 'center', '400');
+
+  const mainY = H - (tiny ? 86 : 100);
+  const mainLabel = done ? '重放' : (stepIndex >= demo.steps.length - 1 ? '看结果' : '下一步');
+  btn(app, 16, mainY, W - 32, tiny ? 40 : 46, mainLabel, done ? '从第 1 步重看' : '逐步看固定脚本', COL.cyan, {
+    primary: true,
+    onTap: function () {
+      if (done) app.demoReset();
+      else app.demoNext();
+    }
+  });
+  const rowY = mainY + (tiny ? 44 : 52);
+  const bw = (W - 32 - 8) / 2;
+  btn(app, 16, rowY, bw, tiny ? 30 : 34, '上一步', '', COL.dim, {
+    disabled: app.demoStep <= 0,
+    onTap: function () { app.demoPrev(); }
+  });
+  btn(app, 16 + bw + 8, rowY, bw, tiny ? 30 : 34, '返回', '', COL.dim, {
+    onTap: function () { app.goBack(); }
   });
 }
 
@@ -1187,6 +1290,7 @@ function render(app) {
     case 'settings': drawSettings(app); break;
     case 'talent': drawTalent(app); break;
     case 'codex': drawCodex(app); break;
+    case 'demo': drawDemo(app); break;
     case 'hotseatLobby': drawHotseat(app); break;
     default: drawTitle(app); break;
   }

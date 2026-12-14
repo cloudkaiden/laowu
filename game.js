@@ -30,6 +30,7 @@ var campaign = require('./src/campaign.js');
 var talent = require('./src/talent.js');
 var matchApi = require('./src/match.js');
 var aiApi = require('./src/ai.js');
+var demoApi = require('./src/demo.js');
 var levelsData = require('./data/levels.js');
 var strings = require('./data/strings.js');
 var render = require('./src/render.js');
@@ -70,6 +71,9 @@ var app = {
   toastText: '',
   toastUntil: 0,
   codexPage: 0,
+  demoId: null,
+  demoStep: 0,
+  demoReturn: 'codex',
   settingsReturn: 'title',
   settingsConfirm: false,
   resultView: null,
@@ -108,6 +112,10 @@ app.go = function (scene) {
 app.goBack = function () {
   if (app.scene === 'match') return;
   if (app.scene === 'brief') { app.go('levelSelect'); return; }
+  if (app.scene === 'demo') {
+    app.go(app.demoReturn === 'brief' && app.level ? 'brief' : 'codex');
+    return;
+  }
   if (app.scene === 'settings' && app.settingsReturn === 'match' && app.match) {
     app.settingsReturn = 'title';
     app.scene = 'match';
@@ -115,6 +123,29 @@ app.goBack = function () {
   }
   if (app.scene === 'result' && app.isHotseat) { app.openHotseat(); return; }
   app.go('title');
+};
+
+// 教学示范：只读 src/demo.js 的固定脚本，不创建对局、不写存档、不计分。
+app.openDemo = function (id, returnScene) {
+  if (!demoApi.getDemo(id)) return;
+  app.demoId = id;
+  app.demoStep = 0;
+  app.demoReturn = returnScene || (app.scene === 'brief' ? 'brief' : 'codex');
+  app.go('demo');
+};
+
+app.demoNext = function () {
+  var demo = demoApi.getDemo(app.demoId);
+  if (!demo) return;
+  if (app.demoStep < demo.steps.length) app.demoStep += 1;
+};
+
+app.demoPrev = function () {
+  if (app.demoStep > 0) app.demoStep -= 1;
+};
+
+app.demoReset = function () {
+  app.demoStep = 0;
 };
 
 app.togglePause = function () {
