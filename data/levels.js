@@ -23,6 +23,7 @@ function lv(id, chapter, index, title, teach, opts) {
     humans: 0,
     noRematch: false,
     challenge: false,
+    aiMercy: 0,
     actions: ALL_ACTIONS.slice(),
     guardParts: ALL_GUARDS.slice(),
     gum: true
@@ -118,6 +119,33 @@ const LEVELS = [
     ai: 'A5', persona: 'conservative', humans: 1, noRematch: true
   })
 ];
+
+// V11 标定：逐关 AI 犹豫率（只影响 AI 选招，不改规则与 BESTSHA18 数值）。
+const AI_MERCY = {
+  '1-1': 0.10,
+  '1-2': 0,
+  '1-3': 0,
+  '1-4': 0.16,
+  '1-5': 0.30,
+  '2-1': 0.16,
+  '2-2': 0.15,
+  '2-3': 0.08,
+  '2-4': 0.14,
+  '2-5': 0.05,
+  '3-1': 0.05,
+  '3-2': 0.10,
+  '3-3': 0.03,
+  '3-4': 0,
+  '3-5': 0,
+  '4-1': 0,
+  '4-2': 0.15,
+  '4-3': 0.15,
+  '4-4': 0,
+  '4-5': 0
+};
+LEVELS.forEach(function (level) {
+  level.aiMercy = AI_MERCY[level.id] || 0;
+});
 
 const CHAPTERS = [
   { id: 1, name: '第一章 · 巷口', subtitle: '五步教学' },

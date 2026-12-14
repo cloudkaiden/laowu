@@ -154,18 +154,21 @@ function maskObservation(obs, tier) {
   };
 }
 
-function createAI(tierId, personaId) {
+function createAI(tierId, personaId, options) {
   const tier = tierData[tierId] || tierData.A1;
   const persona = personaData[personaId] || personaData.bluff;
   const p = Object.assign({}, balance.bots[persona.style], {
     bluffRate: tier.errorRate
   });
   if (tier.gumFear !== undefined) p.gumFear = tier.gumFear;
+  // V11 标定用：关卡可给 AI 增加“犹豫/让招”概率，只影响选招，不改规则数值。
+  const mercy = Math.max(0, Math.min(0.6, (options && options.mercy) || 0));
 
   return {
     tier: tier,
     persona: persona,
     name: tier.name,
+    mercy: mercy,
     decide(obs, rng) {
       const masked = maskObservation(obs, tier);
       // A4/A5 只按 60% 概率真的去读对方守势
@@ -199,8 +202,15 @@ function createAI(tierId, personaId) {
         legal.indexOf('retreat') >= 0 && rng() < 0.3) {
         action = 'retreat';
       }
+      // V11 关卡补偿：犹豫一拍（站定，不嚼），只在 mercy>0 时消耗随机数，
+      // 保证未配置 mercy 的基线仍可逐局复现。
+      let forcedStand = false;
+      if (mercy > 0 && rng() < mercy) {
+        action = 'stand';
+        forcedStand = true;
+      }
       const guard = chooseGuard(masked, p, rng, tier);
-      const gum = !!(tier.allowGum && masked.gumReady && masked.myFear >= p.gumFear);
+      const gum = !!(tier.allowGum && masked.gumReady && masked.myFear >= p.gumFear && !forcedStand);
       const faceTarget = chooseFaceTarget(masked);
       const eyeChance = tier.allowEye ? (tier.eyeTargetChance || 0) : 0;
       const gazeTarget = rng() < eyeChance ? 'eye' : 'throat';

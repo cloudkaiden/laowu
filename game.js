@@ -210,7 +210,7 @@ app.startLevel = function (id) {
     mode: 'pve',
     playerName: '白爪',
     oppName: '黑尾',
-    ai: aiApi.createAI(lv.ai, lv.persona),
+    ai: aiApi.createAI(lv.ai, lv.persona, { mercy: lv.aiMercy || 0 }),
     talent: talent.createForPlayer(app.save),
     seed: Date.now()
   });
