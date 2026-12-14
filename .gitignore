@@ -1,0 +1,32 @@
+# 生成产物：可由 `node sim/run.js`（种子 20261210，无第三方依赖）复现
+sim/out/
+
+# 依赖与工具缓存
+node_modules/
+.codely-cli/
+.trae/
+
+# SDK 包（外部下载，不入库）
+sdk/
+*-sdk/
+
+# 美术源文件
+*.psd
+*.psb
+
+# 引擎/编辑器生成目录
+Library/
+Temp/
+obj/
+Logs/
+UserSettings/
+Build/
+build/
+
+# 系统与编辑器杂项
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.log
