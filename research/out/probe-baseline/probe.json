@@ -1,0 +1,1019 @@
+{
+  "generatedAt": "2026-12-14T06:15:19.274Z",
+  "scope": "一次性指标探针：不改规则文件、不改 config 文件、不迭代搜索；用于完整可玩形态研究的证据。",
+  "variant": "baseline",
+  "seed": 20261214,
+  "gamesPerCell": 300,
+  "gaps": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "summary": {
+    "1": {
+      "games": 2700,
+      "seatBias": {
+        "winA": 0.37333333333333335,
+        "winB": 0.36333333333333334,
+        "diffPP": 1
+      },
+      "outcome": {
+        "single": 0.7366666666666667,
+        "double": 0.2633333333333333,
+        "timeout": 0.047407407407407405
+      },
+      "avgBeats": 12.311851851851852,
+      "decisive": {
+        "aggressive": {
+          "aggressive": 0.5,
+          "conservative": 0.6,
+          "bluff": 0.8250728862973761
+        },
+        "conservative": {
+          "aggressive": 0.4,
+          "conservative": 0.5,
+          "bluff": 0.7723880597014925
+        },
+        "bluff": {
+          "aggressive": 0.1749271137026239,
+          "conservative": 0.22761194029850745,
+          "bluff": 0.5
+        }
+      },
+      "mix": {
+        "aggressive": {
+          "face": 0.5342296225459864,
+          "roar": 0.14136243460651404,
+          "gaze": 0.06041514316251336,
+          "spine": 0.08308488496371716,
+          "advance": 0.0910727344321314,
+          "retreat": 0.07155313044945716,
+          "stand": 0.018282049839680486
+        },
+        "conservative": {
+          "face": 0.20528851897574768,
+          "roar": 0.37521404961968857,
+          "gaze": 0.16152283859663097,
+          "spine": 0.07415077057863088,
+          "advance": 0.04667277288837561,
+          "retreat": 0.1285094181832663,
+          "stand": 0.00864163115765999
+        },
+        "bluff": {
+          "face": 0.2657164535009755,
+          "roar": 0.20718621287665293,
+          "gaze": 0.09462388900932148,
+          "spine": 0.16410145241708216,
+          "advance": 0.08416431823108605,
+          "retreat": 0.11418816388467375,
+          "stand": 0.07001951008020811
+        }
+      },
+      "first": {
+        "A": 1020,
+        "B": 963,
+        "same": 163,
+        "none": 554,
+        "winRateFirstMover": 0.37720625315179024
+      },
+      "mirrorFirst": {
+        "games": 900,
+        "A": 294,
+        "B": 279,
+        "winRateFirstMover": 0.38045375218150085
+      },
+      "styleSpreadPP": 34.4397475589426,
+      "fearLead": {
+        "beat8": 0.7239722370528564,
+        "beat8n": 1873,
+        "beat12": 0.8215324927255092,
+        "beat12n": 1031
+      },
+      "line": {
+        "beatsPerGame": 3.0166666666666666,
+        "advanceShare": 0.015592387968078577,
+        "retreatShare": 0.5415592387968079
+      },
+      "gamble": {
+        "attemptsPerGame": 1.3285185185185184,
+        "contactRate": 0.12405910231391135,
+        "weakShare": 0.35991078896013384
+      }
+    },
+    "2": {
+      "games": 2700,
+      "seatBias": {
+        "winA": 0.38222222222222224,
+        "winB": 0.39,
+        "diffPP": 0.7777777777777778
+      },
+      "outcome": {
+        "single": 0.7722222222222223,
+        "double": 0.22703703703703704,
+        "timeout": 0.03037037037037037
+      },
+      "avgBeats": 13.152222222222223,
+      "decisive": {
+        "aggressive": {
+          "aggressive": 0.5,
+          "conservative": 0.3481953290870488,
+          "bluff": 0.676056338028169
+        },
+        "conservative": {
+          "aggressive": 0.6518046709129511,
+          "conservative": 0.5,
+          "bluff": 0.8533834586466166
+        },
+        "bluff": {
+          "aggressive": 0.323943661971831,
+          "conservative": 0.14661654135338345,
+          "bluff": 0.5
+        }
+      },
+      "mix": {
+        "aggressive": {
+          "face": 0.4037022051385798,
+          "roar": 0.24125025288286467,
+          "gaze": 0.07394294962573336,
+          "spine": 0.08886303864050173,
+          "advance": 0.11207768561602266,
+          "retreat": 0.06286668015375278,
+          "stand": 0.017297187942545013
+        },
+        "conservative": {
+          "face": 0.27816361140272955,
+          "roar": 0.3506823871436647,
+          "gaze": 0.13449890979568763,
+          "spine": 0.08010982798998627,
+          "advance": 0.05144149236856981,
+          "retreat": 0.09710893967536138,
+          "stand": 0.007994831624000645
+        },
+        "bluff": {
+          "face": 0.23484563253012047,
+          "roar": 0.24515248493975902,
+          "gaze": 0.10466867469879518,
+          "spine": 0.1394484186746988,
+          "advance": 0.10669239457831325,
+          "retreat": 0.10485692771084337,
+          "stand": 0.06433546686746988
+        }
+      },
+      "first": {
+        "A": 1132,
+        "B": 1101,
+        "same": 187,
+        "none": 280,
+        "winRateFirstMover": 0.25257501119570086
+      },
+      "mirrorFirst": {
+        "games": 900,
+        "A": 341,
+        "B": 337,
+        "winRateFirstMover": 0.30678466076696165
+      },
+      "styleSpreadPP": 34.92248373363323,
+      "fearLead": {
+        "beat8": 0.7276422764227642,
+        "beat8n": 1968,
+        "beat12": 0.7964912280701755,
+        "beat12n": 1140
+      },
+      "line": {
+        "beatsPerGame": 1.315925925925926,
+        "advanceShare": 0.02195327891922319,
+        "retreatShare": 0.631578947368421
+      },
+      "gamble": {
+        "attemptsPerGame": 1.6648148148148147,
+        "contactRate": 0.06674082313681869,
+        "weakShare": 0.40867630700778645
+      }
+    },
+    "3": {
+      "games": 2700,
+      "seatBias": {
+        "winA": 0.4003703703703704,
+        "winB": 0.4085185185185185,
+        "diffPP": 0.8148148148148148
+      },
+      "outcome": {
+        "single": 0.8088888888888889,
+        "double": 0.18962962962962962,
+        "timeout": 0.09037037037037036
+      },
+      "avgBeats": 13.817037037037037,
+      "decisive": {
+        "aggressive": {
+          "aggressive": 0.5,
+          "conservative": 0.13523809523809524,
+          "bluff": 0.5965346534653465
+        },
+        "conservative": {
+          "aggressive": 0.8647619047619047,
+          "conservative": 0.5,
+          "bluff": 0.9128113879003559
+        },
+        "bluff": {
+          "aggressive": 0.4034653465346535,
+          "conservative": 0.08718861209964412,
+          "bluff": 0.5
+        }
+      },
+      "mix": {
+        "aggressive": {
+          "face": 0.32284471731900743,
+          "roar": 0.2088513686364799,
+          "gaze": 0.08257866462010745,
+          "spine": 0.08989511383985674,
+          "advance": 0.202455871066769,
+          "retreat": 0.07393195190585827,
+          "stand": 0.019442312611921208
+        },
+        "conservative": {
+          "face": 0.1813820291579887,
+          "roar": 0.37693394822969356,
+          "gaze": 0.21463106218387384,
+          "spine": 0.06337399583457304,
+          "advance": 0.06415501338887236,
+          "retreat": 0.09070961023504909,
+          "stand": 0.00881434096994942
+        },
+        "bluff": {
+          "face": 0.17342158421799114,
+          "roar": 0.24347788713628746,
+          "gaze": 0.13697511496969958,
+          "spine": 0.13284909958310054,
+          "advance": 0.1446254351656853,
+          "retreat": 0.1009584389908454,
+          "stand": 0.0676924399363906
+        }
+      },
+      "first": {
+        "A": 1142,
+        "B": 1102,
+        "same": 456,
+        "none": 0,
+        "winRateFirstMover": 0.2339572192513369
+      },
+      "mirrorFirst": {
+        "games": 900,
+        "A": 308,
+        "B": 267,
+        "winRateFirstMover": 0.38608695652173913
+      },
+      "styleSpreadPP": 46.25954198473282,
+      "fearLead": {
+        "beat8": 0.7816147859922179,
+        "beat8n": 2056,
+        "beat12": 0.8358750907770516,
+        "beat12n": 1377
+      },
+      "line": {
+        "beatsPerGame": 1.4974074074074073,
+        "advanceShare": 0.0175612169181301,
+        "retreatShare": 0.4830571357902548
+      },
+      "gamble": {
+        "attemptsPerGame": 1.6555555555555554,
+        "contactRate": 0.060626398210290824,
+        "weakShare": 0.42953020134228187
+      }
+    },
+    "4": {
+      "games": 2700,
+      "seatBias": {
+        "winA": 0.40925925925925927,
+        "winB": 0.4255555555555556,
+        "diffPP": 1.6296296296296295
+      },
+      "outcome": {
+        "single": 0.8348148148148148,
+        "double": 0.16333333333333333,
+        "timeout": 0.10333333333333333
+      },
+      "avgBeats": 14.62,
+      "decisive": {
+        "aggressive": {
+          "aggressive": 0.5,
+          "conservative": 0.06272401433691756,
+          "bluff": 0.5412844036697247
+        },
+        "conservative": {
+          "aggressive": 0.9372759856630825,
+          "conservative": 0.5,
+          "bluff": 0.9413793103448276
+        },
+        "bluff": {
+          "aggressive": 0.45871559633027525,
+          "conservative": 0.05862068965517241,
+          "bluff": 0.5
+        }
+      },
+      "mix": {
+        "aggressive": {
+          "face": 0.2631139169993501,
+          "roar": 0.23475071952464951,
+          "gaze": 0.11354563178906323,
+          "spine": 0.08044749791105747,
+          "advance": 0.22922662705412683,
+          "retreat": 0.061182805681923684,
+          "stand": 0.01773280103982917
+        },
+        "conservative": {
+          "face": 0.15902364161216062,
+          "roar": 0.43168779917418787,
+          "gaze": 0.21960755654620528,
+          "spine": 0.0462966346329521,
+          "advance": 0.06917089925823072,
+          "retreat": 0.06511491942850879,
+          "stand": 0.009098549347754595
+        },
+        "bluff": {
+          "face": 0.15239909513037267,
+          "roar": 0.25884033813549234,
+          "gaze": 0.1650990197245704,
+          "spine": 0.09409850379013375,
+          "advance": 0.16490058340278604,
+          "retreat": 0.09532880898519665,
+          "stand": 0.06933365083144818
+        }
+      },
+      "first": {
+        "A": 1165,
+        "B": 1148,
+        "same": 387,
+        "none": 0,
+        "winRateFirstMover": 0.20795503674881108
+      },
+      "mirrorFirst": {
+        "games": 900,
+        "A": 325,
+        "B": 324,
+        "winRateFirstMover": 0.362095531587057
+      },
+      "styleSpreadPP": 52.48712998712999,
+      "fearLead": {
+        "beat8": 0.8310459062943681,
+        "beat8n": 2113,
+        "beat12": 0.824969400244798,
+        "beat12n": 1634
+      },
+      "line": {
+        "beatsPerGame": 1.1655555555555555,
+        "advanceShare": 0.016523673339688592,
+        "retreatShare": 0.551954242135367
+      },
+      "gamble": {
+        "attemptsPerGame": 1.5233333333333334,
+        "contactRate": 0.04789691222951617,
+        "weakShare": 0.4840748845125213
+      }
+    }
+  },
+  "scriptRows": [
+    {
+      "gap": 1,
+      "script": "always_advance",
+      "games": 900,
+      "botWins": 0,
+      "double": 900,
+      "timeout": 0,
+      "scriptWins": 0,
+      "scriptWinRate": 0,
+      "doubleRate": 1
+    },
+    {
+      "gap": 1,
+      "script": "always_retreat",
+      "games": 900,
+      "botWins": 823,
+      "double": 77,
+      "timeout": 168,
+      "scriptWins": 0,
+      "scriptWinRate": 0,
+      "doubleRate": 0.08555555555555555
+    },
+    {
+      "gap": 1,
+      "script": "only_roar",
+      "games": 900,
+      "botWins": 728,
+      "double": 171,
+      "timeout": 12,
+      "scriptWins": 1,
+      "scriptWinRate": 0.0013717421124828531,
+      "doubleRate": 0.19
+    },
+    {
+      "gap": 1,
+      "script": "only_gaze",
+      "games": 900,
+      "botWins": 738,
+      "double": 162,
+      "timeout": 0,
+      "scriptWins": 0,
+      "scriptWinRate": 0,
+      "doubleRate": 0.18
+    },
+    {
+      "gap": 1,
+      "script": "only_spine",
+      "games": 900,
+      "botWins": 755,
+      "double": 143,
+      "timeout": 0,
+      "scriptWins": 2,
+      "scriptWinRate": 0.002642007926023778,
+      "doubleRate": 0.15888888888888889
+    },
+    {
+      "gap": 1,
+      "script": "only_face",
+      "games": 900,
+      "botWins": 1,
+      "double": 132,
+      "timeout": 0,
+      "scriptWins": 767,
+      "scriptWinRate": 0.9986979166666666,
+      "doubleRate": 0.14666666666666667
+    },
+    {
+      "gap": 1,
+      "script": "face_loop",
+      "games": 900,
+      "botWins": 2,
+      "double": 112,
+      "timeout": 0,
+      "scriptWins": 786,
+      "scriptWinRate": 0.9974619289340102,
+      "doubleRate": 0.12444444444444444
+    },
+    {
+      "gap": 1,
+      "script": "turtle",
+      "games": 900,
+      "botWins": 806,
+      "double": 94,
+      "timeout": 141,
+      "scriptWins": 0,
+      "scriptWinRate": 0,
+      "doubleRate": 0.10444444444444445
+    },
+    {
+      "gap": 2,
+      "script": "always_advance",
+      "games": 900,
+      "botWins": 225,
+      "double": 675,
+      "timeout": 0,
+      "scriptWins": 0,
+      "scriptWinRate": 0,
+      "doubleRate": 0.75
+    },
+    {
+      "gap": 2,
+      "script": "always_retreat",
+      "games": 900,
+      "botWins": 794,
+      "double": 106,
+      "timeout": 248,
+      "scriptWins": 0,
+      "scriptWinRate": 0,
+      "doubleRate": 0.11777777777777777
+    },
+    {
+      "gap": 2,
+      "script": "only_roar",
+      "games": 900,
+      "botWins": 794,
+      "double": 95,
+      "timeout": 61,
+      "scriptWins": 11,
+      "scriptWinRate": 0.013664596273291925,
+      "doubleRate": 0.10555555555555556
+    },
+    {
+      "gap": 2,
+      "script": "only_gaze",
+      "games": 900,
+      "botWins": 858,
+      "double": 42,
+      "timeout": 1,
+      "scriptWins": 0,
+      "scriptWinRate": 0,
+      "doubleRate": 0.04666666666666667
+    },
+    {
+      "gap": 2,
+      "script": "only_spine",
+      "games": 900,
+      "botWins": 862,
+      "double": 32,
+      "timeout": 1,
+      "scriptWins": 6,
+      "scriptWinRate": 0.0069124423963133645,
+      "doubleRate": 0.035555555555555556
+    },
+    {
+      "gap": 2,
+      "script": "only_face",
+      "games": 900,
+      "botWins": 2,
+      "double": 23,
+      "timeout": 0,
+      "scriptWins": 875,
+      "scriptWinRate": 0.9977194982896237,
+      "doubleRate": 0.025555555555555557
+    },
+    {
+      "gap": 2,
+      "script": "face_loop",
+      "games": 900,
+      "botWins": 0,
+      "double": 21,
+      "timeout": 0,
+      "scriptWins": 879,
+      "scriptWinRate": 1,
+      "doubleRate": 0.023333333333333334
+    },
+    {
+      "gap": 2,
+      "script": "turtle",
+      "games": 900,
+      "botWins": 821,
+      "double": 79,
+      "timeout": 242,
+      "scriptWins": 0,
+      "scriptWinRate": 0,
+      "doubleRate": 0.08777777777777777
+    },
+    {
+      "gap": 3,
+      "script": "always_advance",
+      "games": 900,
+      "botWins": 127,
+      "double": 773,
+      "timeout": 0,
+      "scriptWins": 0,
+      "scriptWinRate": 0,
+      "doubleRate": 0.8588888888888889
+    },
+    {
+      "gap": 3,
+      "script": "always_retreat",
+      "games": 900,
+      "botWins": 821,
+      "double": 79,
+      "timeout": 373,
+      "scriptWins": 0,
+      "scriptWinRate": 0,
+      "doubleRate": 0.08777777777777777
+    },
+    {
+      "gap": 3,
+      "script": "only_roar",
+      "games": 900,
+      "botWins": 624,
+      "double": 71,
+      "timeout": 351,
+      "scriptWins": 205,
+      "scriptWinRate": 0.24728588661037396,
+      "doubleRate": 0.07888888888888888
+    },
+    {
+      "gap": 3,
+      "script": "only_gaze",
+      "games": 900,
+      "botWins": 875,
+      "double": 15,
+      "timeout": 41,
+      "scriptWins": 10,
+      "scriptWinRate": 0.011299435028248588,
+      "doubleRate": 0.016666666666666666
+    },
+    {
+      "gap": 3,
+      "script": "only_spine",
+      "games": 900,
+      "botWins": 870,
+      "double": 12,
+      "timeout": 32,
+      "scriptWins": 18,
+      "scriptWinRate": 0.02027027027027027,
+      "doubleRate": 0.013333333333333334
+    },
+    {
+      "gap": 3,
+      "script": "only_face",
+      "games": 900,
+      "botWins": 19,
+      "double": 99,
+      "timeout": 0,
+      "scriptWins": 782,
+      "scriptWinRate": 0.9762796504369539,
+      "doubleRate": 0.11
+    },
+    {
+      "gap": 3,
+      "script": "face_loop",
+      "games": 900,
+      "botWins": 11,
+      "double": 77,
+      "timeout": 0,
+      "scriptWins": 812,
+      "scriptWinRate": 0.9866342648845686,
+      "doubleRate": 0.08555555555555555
+    },
+    {
+      "gap": 3,
+      "script": "turtle",
+      "games": 900,
+      "botWins": 824,
+      "double": 75,
+      "timeout": 389,
+      "scriptWins": 1,
+      "scriptWinRate": 0.0012121212121212121,
+      "doubleRate": 0.08333333333333333
+    },
+    {
+      "gap": 4,
+      "script": "always_advance",
+      "games": 900,
+      "botWins": 151,
+      "double": 749,
+      "timeout": 0,
+      "scriptWins": 0,
+      "scriptWinRate": 0,
+      "doubleRate": 0.8322222222222222
+    },
+    {
+      "gap": 4,
+      "script": "always_retreat",
+      "games": 900,
+      "botWins": 851,
+      "double": 48,
+      "timeout": 565,
+      "scriptWins": 1,
+      "scriptWinRate": 0.0011737089201877935,
+      "doubleRate": 0.05333333333333334
+    },
+    {
+      "gap": 4,
+      "script": "only_roar",
+      "games": 900,
+      "botWins": 447,
+      "double": 41,
+      "timeout": 490,
+      "scriptWins": 412,
+      "scriptWinRate": 0.479627473806752,
+      "doubleRate": 0.04555555555555556
+    },
+    {
+      "gap": 4,
+      "script": "only_gaze",
+      "games": 900,
+      "botWins": 845,
+      "double": 5,
+      "timeout": 102,
+      "scriptWins": 50,
+      "scriptWinRate": 0.055865921787709494,
+      "doubleRate": 0.005555555555555556
+    },
+    {
+      "gap": 4,
+      "script": "only_spine",
+      "games": 900,
+      "botWins": 873,
+      "double": 10,
+      "timeout": 75,
+      "scriptWins": 17,
+      "scriptWinRate": 0.019101123595505618,
+      "doubleRate": 0.011111111111111112
+    },
+    {
+      "gap": 4,
+      "script": "only_face",
+      "games": 900,
+      "botWins": 27,
+      "double": 110,
+      "timeout": 0,
+      "scriptWins": 763,
+      "scriptWinRate": 0.9658227848101266,
+      "doubleRate": 0.12222222222222222
+    },
+    {
+      "gap": 4,
+      "script": "face_loop",
+      "games": 900,
+      "botWins": 20,
+      "double": 79,
+      "timeout": 0,
+      "scriptWins": 801,
+      "scriptWinRate": 0.9756394640682094,
+      "doubleRate": 0.08777777777777777
+    },
+    {
+      "gap": 4,
+      "script": "turtle",
+      "games": 900,
+      "botWins": 847,
+      "double": 51,
+      "timeout": 578,
+      "scriptWins": 2,
+      "scriptWinRate": 0.002355712603062426,
+      "doubleRate": 0.056666666666666664
+    }
+  ],
+  "seriesTable": [
+    {
+      "gap": 1,
+      "player": "aggressive",
+      "ai": "aggressive",
+      "single": 0.5,
+      "attempts": 2,
+      "bo3": 0.5
+    },
+    {
+      "gap": 1,
+      "player": "aggressive",
+      "ai": "conservative",
+      "single": 0.6,
+      "attempts": 1.6666666666666667,
+      "bo3": 0.648
+    },
+    {
+      "gap": 1,
+      "player": "aggressive",
+      "ai": "bluff",
+      "single": 0.8250728862973761,
+      "attempts": 1.2120141342756183,
+      "bo3": 0.9189068773951236
+    },
+    {
+      "gap": 1,
+      "player": "conservative",
+      "ai": "aggressive",
+      "single": 0.4,
+      "attempts": 2.5,
+      "bo3": 0.3520000000000001
+    },
+    {
+      "gap": 1,
+      "player": "conservative",
+      "ai": "conservative",
+      "single": 0.5,
+      "attempts": 2,
+      "bo3": 0.5
+    },
+    {
+      "gap": 1,
+      "player": "conservative",
+      "ai": "bluff",
+      "single": 0.7723880597014925,
+      "attempts": 1.2946859903381642,
+      "bo3": 0.8681622864182097
+    },
+    {
+      "gap": 1,
+      "player": "bluff",
+      "ai": "aggressive",
+      "single": 0.1749271137026239,
+      "attempts": 5.716666666666667,
+      "bo3": 0.08109312260487643
+    },
+    {
+      "gap": 1,
+      "player": "bluff",
+      "ai": "conservative",
+      "single": 0.22761194029850745,
+      "attempts": 4.39344262295082,
+      "bo3": 0.1318377135817903
+    },
+    {
+      "gap": 1,
+      "player": "bluff",
+      "ai": "bluff",
+      "single": 0.5,
+      "attempts": 2,
+      "bo3": 0.5
+    },
+    {
+      "gap": 2,
+      "player": "aggressive",
+      "ai": "aggressive",
+      "single": 0.5,
+      "attempts": 2,
+      "bo3": 0.5
+    },
+    {
+      "gap": 2,
+      "player": "aggressive",
+      "ai": "conservative",
+      "single": 0.3481953290870488,
+      "attempts": 2.8719512195121952,
+      "bo3": 0.27928956711225367
+    },
+    {
+      "gap": 2,
+      "player": "aggressive",
+      "ai": "bluff",
+      "single": 0.676056338028169,
+      "attempts": 1.4791666666666667,
+      "bo3": 0.7531704809296165
+    },
+    {
+      "gap": 2,
+      "player": "conservative",
+      "ai": "aggressive",
+      "single": 0.6518046709129511,
+      "attempts": 1.5342019543973942,
+      "bo3": 0.7207104328877463
+    },
+    {
+      "gap": 2,
+      "player": "conservative",
+      "ai": "conservative",
+      "single": 0.5,
+      "attempts": 2,
+      "bo3": 0.5
+    },
+    {
+      "gap": 2,
+      "player": "conservative",
+      "ai": "bluff",
+      "single": 0.8533834586466166,
+      "attempts": 1.171806167400881,
+      "bo3": 0.9418142280343292
+    },
+    {
+      "gap": 2,
+      "player": "bluff",
+      "ai": "aggressive",
+      "single": 0.323943661971831,
+      "attempts": 3.0869565217391304,
+      "bo3": 0.24682951907038345
+    },
+    {
+      "gap": 2,
+      "player": "bluff",
+      "ai": "conservative",
+      "single": 0.14661654135338345,
+      "attempts": 6.820512820512821,
+      "bo3": 0.05818577196567085
+    },
+    {
+      "gap": 2,
+      "player": "bluff",
+      "ai": "bluff",
+      "single": 0.5,
+      "attempts": 2,
+      "bo3": 0.5
+    },
+    {
+      "gap": 3,
+      "player": "aggressive",
+      "ai": "aggressive",
+      "single": 0.5,
+      "attempts": 2,
+      "bo3": 0.5
+    },
+    {
+      "gap": 3,
+      "player": "aggressive",
+      "ai": "conservative",
+      "single": 0.13523809523809524,
+      "attempts": 7.394366197183098,
+      "bo3": 0.04992119555123637
+    },
+    {
+      "gap": 3,
+      "player": "aggressive",
+      "ai": "bluff",
+      "single": 0.5965346534653465,
+      "attempts": 1.6763485477178424,
+      "bo3": 0.643002779042241
+    },
+    {
+      "gap": 3,
+      "player": "conservative",
+      "ai": "aggressive",
+      "single": 0.8647619047619047,
+      "attempts": 1.1563876651982379,
+      "bo3": 0.9500788044487636
+    },
+    {
+      "gap": 3,
+      "player": "conservative",
+      "ai": "conservative",
+      "single": 0.5,
+      "attempts": 2,
+      "bo3": 0.5
+    },
+    {
+      "gap": 3,
+      "player": "conservative",
+      "ai": "bluff",
+      "single": 0.9128113879003559,
+      "attempts": 1.0955165692007798,
+      "bo3": 0.9785200279736278
+    },
+    {
+      "gap": 3,
+      "player": "bluff",
+      "ai": "aggressive",
+      "single": 0.4034653465346535,
+      "attempts": 2.478527607361963,
+      "bo3": 0.35699722095775893
+    },
+    {
+      "gap": 3,
+      "player": "bluff",
+      "ai": "conservative",
+      "single": 0.08718861209964412,
+      "attempts": 11.46938775510204,
+      "bo3": 0.021479972026372224
+    },
+    {
+      "gap": 3,
+      "player": "bluff",
+      "ai": "bluff",
+      "single": 0.5,
+      "attempts": 2,
+      "bo3": 0.5
+    },
+    {
+      "gap": 4,
+      "player": "aggressive",
+      "ai": "aggressive",
+      "single": 0.5,
+      "attempts": 2,
+      "bo3": 0.5
+    },
+    {
+      "gap": 4,
+      "player": "aggressive",
+      "ai": "conservative",
+      "single": 0.06272401433691756,
+      "attempts": 15.942857142857145,
+      "bo3": 0.011309355496700169
+    },
+    {
+      "gap": 4,
+      "player": "aggressive",
+      "ai": "bluff",
+      "single": 0.5412844036697247,
+      "attempts": 1.8474576271186443,
+      "bo3": 0.561785875065346
+    },
+    {
+      "gap": 4,
+      "player": "conservative",
+      "ai": "aggressive",
+      "single": 0.9372759856630825,
+      "attempts": 1.066921606118547,
+      "bo3": 0.9886906445032998
+    },
+    {
+      "gap": 4,
+      "player": "conservative",
+      "ai": "conservative",
+      "single": 0.5,
+      "attempts": 2,
+      "bo3": 0.5
+    },
+    {
+      "gap": 4,
+      "player": "conservative",
+      "ai": "bluff",
+      "single": 0.9413793103448276,
+      "attempts": 1.0622710622710623,
+      "bo3": 0.9900937307802697
+    },
+    {
+      "gap": 4,
+      "player": "bluff",
+      "ai": "aggressive",
+      "single": 0.45871559633027525,
+      "attempts": 2.1799999999999997,
+      "bo3": 0.43821412493465406
+    },
+    {
+      "gap": 4,
+      "player": "bluff",
+      "ai": "conservative",
+      "single": 0.05862068965517241,
+      "attempts": 17.058823529411764,
+      "bo3": 0.009906269219730207
+    },
+    {
+      "gap": 4,
+      "player": "bluff",
+      "ai": "bluff",
+      "single": 0.5,
+      "attempts": 2,
+      "bo3": 0.5
+    }
+  ]
+}
