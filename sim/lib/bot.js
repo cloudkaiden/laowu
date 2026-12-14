@@ -160,7 +160,14 @@ function createBot(styleName, overrides, cfg) {
       const gum = obs.gumReady && obs.myFear >= p.gumFear;
       const faceTarget = chooseFaceTarget(obs);
       const gazeTarget = rng() < p.eyeTargetChance ? 'eye' : 'throat';
-      return { action, guard, gum, faceTarget, gazeTarget };
+      // 上前并出招（研究候选）：四攻可附带同拍上前，仅在远/中带（g≥3）启用；
+      // 近带及以下仍按「压线」 gamble，不白送。
+      const rider =
+        p.advanceStrike > 0 &&
+        obs.g >= (p.advanceStrikeMinGap === undefined ? 3 : p.advanceStrikeMinGap) &&
+        ['face', 'spine', 'roar', 'gaze'].includes(action) &&
+        rng() < p.advanceStrike;
+      return { action, guard, gum, faceTarget, gazeTarget, advance: rider };
     }
   };
 }

@@ -112,7 +112,9 @@ function sanitizeDecision(decision, player, band, beat) {
     guard: guard.slice(0, 2),
     gum: !!(decision && decision.gum) && beat >= player.gumReadyBeat,
     faceTarget: decision && decision.faceTarget,
-    gazeTarget: decision && decision.gazeTarget
+    gazeTarget: decision && decision.gazeTarget,
+    // 上前并出招：动作仍是四攻，advance 作为同拍移动挂件（需 cfg.move.advanceStrike）
+    advance: !!(decision && decision.advance)
   };
 }
 
@@ -208,6 +210,9 @@ function playGame(opts) {
     const decA = sanitizeDecision(policies.A.decide(obsA, rngA), A, bandBefore, beat);
     const decB = sanitizeDecision(policies.B.decide(obsB, rngB), B, bandBefore, beat);
 
+    const advanceStrike = !!(cfg.move && cfg.move.advanceStrike);
+    const rideA = advanceStrike && decA.advance && decA.action !== 'advance' && decA.action !== 'retreat';
+    const rideB = advanceStrike && decB.advance && decB.action !== 'advance' && decB.action !== 'retreat';
     state.actionCounts[decA.action] = (state.actionCounts[decA.action] || 0) + 1;
     state.actionCounts[decB.action] = (state.actionCounts[decB.action] || 0) + 1;
     const postureA = rules.postureAfter(decA.action, A.posture);
@@ -220,8 +225,9 @@ function playGame(opts) {
       B: { action: decB.action }
     };
     if (!state.firstAdvancer) {
-      const advA = decA.action === 'advance';
-      const advB = decB.action === 'advance';
+      // 上前并出招开启时，advance 挂件同样算「付了接近成本」，V9 必须按新语义计数。
+      const advA = decA.action === 'advance' || rideA;
+      const advB = decB.action === 'advance' || rideB;
       if (advA && !advB) state.firstAdvancer = 'A';
       else if (advB && !advA) state.firstAdvancer = 'B';
       else if (advA && advB) state.firstAdvancer = 'both';
@@ -268,8 +274,8 @@ function playGame(opts) {
     let dB = 0;
     let retreatedA = false;
     let retreatedB = false;
-    if (decA.action === 'advance') dA = sign;
-    if (decB.action === 'advance') dB = -sign;
+    if (decA.action === 'advance' || rideA) dA = sign;
+    if (decB.action === 'advance' || rideB) dB = -sign;
     if (decA.action === 'retreat' && A.retreat > 0) {
       dA = -sign;
       retreatedA = true;
@@ -302,14 +308,14 @@ function playGame(opts) {
 
     // 3) 移动双边恐惧：自己侧 B×A，对方侧 T×ΣS×G
     const bandAfter = rules.bandOf(gAfter);
-    const depthOf = (dec, gBefore, bandAfter) => {
-      if (dec.action !== 'advance') return null;
+    const depthOf = (dec, isRide, gBefore, bandAfter) => {
+      if (dec.action !== 'advance' && !isRide) return null;
       if (gBefore === 1) return 'selfDestruct';
       if (gBefore === 2 || bandAfter === 'line' || bandAfter === 'contact') return 'pressure';
       return 'advance';
     };
-    const depthA = depthOf(decA, gBefore, bandAfter);
-    const depthB = depthOf(decB, gBefore, bandAfter);
+    const depthA = depthOf(decA, rideA, gBefore, bandAfter);
+    const depthB = depthOf(decB, rideB, gBefore, bandAfter);
     // 退让保护：被接近的一方若本拍后撤，接近威胁按 retreatMitigation 衰减，
     // 同时按 raw × retreatDodgeFactor 付退让成本，使「后撤化解」不再近乎免费。
     const retreatMitigation = Math.max(0, Math.min(1, (cfg.move && cfg.move.retreatMitigation) || 0));
@@ -437,20 +443,29 @@ function playGame(opts) {
     // 且该相克命中未被守住时，我本拍动作被打断，不再产生恐惧与效果。
     const stopGuardA = !resB.guarded || (cfg.counter && cfg.counter.stopEvenGuarded);
     const stopGuardB = !resA.guarded || (cfg.counter && cfg.counter.stopEvenGuarded);
+    // 贴线相克补全：gaze 在贴线改为克 face（需 counter.lineGazeCountersFace）
+    const countersAt = (attackerAction, targetAction, band) => {
+      if (band === 'line' && cfg.counter && cfg.counter.lineGazeCountersFace && attackerAction === 'gaze') {
+        return targetAction === 'face';
+      }
+      return rules.counterOf(attackerAction) === targetAction;
+    };
+    const lineGazeA = attackBand === 'line' && cfg.counter && cfg.counter.lineGazeCountersFace && decB.action === 'gaze' && decA.action === 'face';
+    const lineGazeB = attackBand === 'line' && cfg.counter && cfg.counter.lineGazeCountersFace && decA.action === 'gaze' && decB.action === 'face';
     const stoppedA =
       resB.valid &&
       !resB.immune &&
       stopGuardA &&
-      resB.counter &&
+      (resB.counter || lineGazeA) &&
       rules.isAttack(decA.action) &&
-      rules.counterOf(decB.action) === decA.action;
+      countersAt(decB.action, decA.action, attackBand);
     const stoppedB =
       resA.valid &&
       !resA.immune &&
       stopGuardB &&
-      resA.counter &&
+      (resA.counter || lineGazeB) &&
       rules.isAttack(decB.action) &&
-      rules.counterOf(decA.action) === decB.action;
+      countersAt(decA.action, decB.action, attackBand);
     if (stoppedA) {
       resA = { ...resA, fear: 0, cancelledByCounter: true, markThroat: false, noFaceNext: false, roarDebuffNext: false, comboStart: false, comboBreak: false };
     }
@@ -468,8 +483,8 @@ function playGame(opts) {
       !res.immune &&
       !res.guarded &&
       (res.counter || res.part === defender.breakPart || marks.includes(res.part));
-    const interruptA = decA.action === 'advance' && weakHit(resB, A, marksOnA);
-    const interruptB = decB.action === 'advance' && weakHit(resA, B, marksOnB);
+    const interruptA = (decA.action === 'advance' || rideA) && weakHit(resB, A, marksOnA);
+    const interruptB = (decB.action === 'advance' || rideB) && weakHit(resA, B, marksOnB);
     if (interruptA) A.pos -= sign;
     if (interruptB) B.pos += sign;
 

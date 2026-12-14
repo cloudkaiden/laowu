@@ -39,11 +39,17 @@ function postureAfter(action, current) {
 }
 
 function actionsForBand(band) {
-  return (config.bands[band] || []).concat(MOVES);
+  const base = config.bands[band] || [];
+  // 贴线补全：lineFull=true 时把 roar/gaze 并入贴线合法动作（相克环才能闭合）
+  const attacks = band === 'line' && config.bands.lineFull ? [...base, 'roar', 'gaze'] : base;
+  return attacks.concat(MOVES);
 }
 
 function attackLegal(action, band) {
-  return isAttack(action) && (config.bands[band] || []).includes(action);
+  if (!isAttack(action)) return false;
+  if ((config.bands[band] || []).includes(action)) return true;
+  // 贴线补全：默认只 face/spine，lineFull=true 时加入 roar/gaze，使相克环在贴线闭合。
+  return !!(config.bands.lineFull && band === 'line' && ['roar', 'gaze'].includes(action));
 }
 
 function baseFear(action, band) {

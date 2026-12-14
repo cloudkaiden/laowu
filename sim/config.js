@@ -111,6 +111,8 @@ module.exports = {
 
   // 可用带
   bands: {
+    // 贴线补全候选：true 时贴线合法动作从 {face,spine} 扩到 {face,spine,roar,gaze}
+    lineFull: false,
     far: ['roar', 'gaze'],
     mid: ['roar', 'gaze', 'spine'],
     near: ['face', 'roar', 'gaze', 'spine'],
@@ -126,6 +128,8 @@ module.exports = {
     retreatFearSteps: [3, 4, 5], // 连续后撤加价
     // 退让保护（默认关）：被接近方后撤时，接近威胁按比例衰减并付退让成本
     retreatMitigation: 0,
+    // 研究候选：四攻同拍带上前的挂件（同时秘密出招，不引入轮流先手）
+    advanceStrike: false,
     retreatDodgeFactor: 0
   },
 
@@ -135,6 +139,8 @@ module.exports = {
     guardedMultiplier: 1.0,
     // 被守部位是否仍允许相克打断（false = 现行口径：守势取消相克及其独特效果）
     stopEvenGuarded: false,
+    // 贴线相克补全：lineFull 开启时，贴线「眼神」可打断「贴脸」（face>spine>gaze>face 闭环）
+    lineGazeCountersFace: false,
     map: { face: 'spine', spine: 'gaze', gaze: 'roar', roar: 'face' },
     targetPart: { face: 'back', spine: 'eye', gaze: 'throat', roar: 'face' }
   },
