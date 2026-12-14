@@ -72,6 +72,8 @@ function observation(state, me, opp) {
     myFear: me.fear,
     oppTier: rules.leakTier(opp.fear),
     oppTierIndex: rules.leakIndex(opp.fear),
+    // 信息结构消融实验专用：默认不暴露，仅在 cfg.sim.exposeExactFear 时给出精确值。
+    oppFearExact: state.cfg.sim && state.cfg.sim.exposeExactFear ? opp.fear : undefined,
     myRetreat: me.retreat,
     oppRetreat: opp.retreat,
     myPosture: me.posture,
@@ -133,8 +135,16 @@ function checkBothFled(state) {
   return true;
 }
 
-function addFear(state, player, amount) {
+function addFear(state, player, amount, source) {
   player.fear = rules.clampFear(player.fear + amount);
+  if (state.breakdown && amount) {
+    const key = player === state.players.A ? 'A' : 'B';
+    state.breakdown[key][source || 'other'] = (state.breakdown[key][source || 'other'] || 0) + amount;
+  }
+}
+
+function emptyBreakdown() {
+  return { attack: {}, moveThreat: 0, moveSelf: 0, retreat: 0, stalemate: 0, gum: 0, total: 0 };
 }
 
 function reduceFear(state, player, amount) {
@@ -148,6 +158,11 @@ function playGame(opts) {
   const policies = { A: opts.policyA, B: opts.policyB };
   const startGap = opts.startGap;
   const rng = createRng(opts.seed);
+  // 测量口径：默认双方共用一条随机流（保持原基线可复现）；
+  // cfg.sim.splitRng=true 时两侧各用独立流，消除「先手抽取」带来的座位偏置。
+  const splitRng = !!(cfg.sim && cfg.sim.splitRng);
+  const rngA = splitRng ? createRng(opts.seed) : rng;
+  const rngB = splitRng ? createRng((opts.seed ^ 0x9e3779b9) >>> 0) : rng;
 
   const state = {
     cfg,
@@ -171,6 +186,11 @@ function playGame(opts) {
       byStyle: {}
     },
     rollback: { count: 0, amount: 0 },
+    breakdown: opts.breakdown ? { A: emptyBreakdown(), B: emptyBreakdown() } : null,
+    firstAdvancer: null,
+    firstAdvanceBeat: null,
+    fearAfterBeat8: null,
+    bandBeats: {},
     lastBeat: null,
     trace: opts.trace ? [] : null
   };
@@ -185,8 +205,8 @@ function playGame(opts) {
     const preFearB = B.fear;
     const obsA = observation(state, A, B);
     const obsB = observation(state, B, A);
-    const decA = sanitizeDecision(policies.A.decide(obsA, rng), A, bandBefore, beat);
-    const decB = sanitizeDecision(policies.B.decide(obsB, rng), B, bandBefore, beat);
+    const decA = sanitizeDecision(policies.A.decide(obsA, rngA), A, bandBefore, beat);
+    const decB = sanitizeDecision(policies.B.decide(obsB, rngB), B, bandBefore, beat);
 
     state.actionCounts[decA.action] = (state.actionCounts[decA.action] || 0) + 1;
     state.actionCounts[decB.action] = (state.actionCounts[decB.action] || 0) + 1;
@@ -199,6 +219,14 @@ function playGame(opts) {
       A: { action: decA.action },
       B: { action: decB.action }
     };
+    if (!state.firstAdvancer) {
+      const advA = decA.action === 'advance';
+      const advB = decB.action === 'advance';
+      if (advA && !advB) state.firstAdvancer = 'A';
+      else if (advB && !advA) state.firstAdvancer = 'B';
+      else if (advA && advB) state.firstAdvancer = 'both';
+      if (state.firstAdvancer) state.firstAdvanceBeat = beat;
+    }
 
     // 0) 亮招后立刻判眼神交汇
     const eyeBoth =
@@ -218,13 +246,17 @@ function playGame(opts) {
     let immuneA = false;
     let immuneB = false;
     if (decA.gum && beat >= A.gumReadyBeat) {
+      const beforeGumA = A.fear;
       A.fear = rules.healFear(A.fear, cfg.gum.heal);
+      if (state.breakdown) state.breakdown.A.gum -= beforeGumA - A.fear;
       A.gumReadyBeat = beat + cfg.gum.cooldownBeats;
       immuneA = true;
       state.gumCount++;
     }
     if (decB.gum && beat >= B.gumReadyBeat) {
+      const beforeGumB = B.fear;
       B.fear = rules.healFear(B.fear, cfg.gum.heal);
+      if (state.breakdown) state.breakdown.B.gum -= beforeGumB - B.fear;
       B.gumReadyBeat = beat + cfg.gum.cooldownBeats;
       immuneB = true;
       state.gumCount++;
@@ -242,7 +274,7 @@ function playGame(opts) {
       dA = -sign;
       retreatedA = true;
       const step = Math.min(A.retreatStreak, cfg.move.retreatFearSteps.length - 1);
-      addFear(state, A, cfg.move.retreatFearSteps[step]);
+      addFear(state, A, cfg.move.retreatFearSteps[step], 'retreat');
       A.retreat -= 1;
       A.retreatStreak += 1;
     } else if (decA.action !== 'retreat') {
@@ -252,7 +284,7 @@ function playGame(opts) {
       dB = sign;
       retreatedB = true;
       const step = Math.min(B.retreatStreak, cfg.move.retreatFearSteps.length - 1);
-      addFear(state, B, cfg.move.retreatFearSteps[step]);
+      addFear(state, B, cfg.move.retreatFearSteps[step], 'retreat');
       B.retreat -= 1;
       B.retreatStreak += 1;
     } else if (decB.action !== 'retreat') {
@@ -278,27 +310,37 @@ function playGame(opts) {
     };
     const depthA = depthOf(decA, gBefore, bandAfter);
     const depthB = depthOf(decB, gBefore, bandAfter);
+    // 退让保护：被接近的一方若本拍后撤，接近威胁按 retreatMitigation 衰减，
+    // 同时按 raw × retreatDodgeFactor 付退让成本，使「后撤化解」不再近乎免费。
+    const retreatMitigation = Math.max(0, Math.min(1, (cfg.move && cfg.move.retreatMitigation) || 0));
+    const retreatDodgeFactor = Math.max(0, (cfg.move && cfg.move.retreatDodgeFactor) || 0);
+    const deliver = (attacker, defender, event, threatRaw, targetRetreated) => {
+      let toDefender = threatRaw;
+      if (retreatMitigation > 0 && targetRetreated) toDefender = threatRaw * (1 - retreatMitigation);
+      addFear(state, defender, toDefender, 'moveThreat');
+      if (retreatDodgeFactor > 0 && targetRetreated) {
+        addFear(state, defender, threatRaw * retreatDodgeFactor, 'dodge');
+      }
+      attacker.lastAdvanceOppThreat = threatRaw;
+      attacker.advanceOppThreatTotal += threatRaw;
+    };
     if (depthA) {
-      addFear(state, A, threat.selfCost(depthA));
+      addFear(state, A, threat.selfCost(depthA), 'moveSelf');
       const oppThreatA = threat.opponentThreat(depthA, {
         guardParts: decB.guard,
         posture: postureB,
         g: gAfter
       });
-      addFear(state, B, oppThreatA);
-      A.lastAdvanceOppThreat = oppThreatA;
-      A.advanceOppThreatTotal += oppThreatA;
+      deliver(A, B, depthA, oppThreatA, retreatedB);
     }
     if (depthB) {
-      addFear(state, B, threat.selfCost(depthB));
+      addFear(state, B, threat.selfCost(depthB), 'moveSelf');
       const oppThreatB = threat.opponentThreat(depthB, {
         guardParts: decA.guard,
         posture: postureA,
         g: gAfter
       });
-      addFear(state, A, oppThreatB);
-      B.lastAdvanceOppThreat = oppThreatB;
-      B.advanceOppThreatTotal += oppThreatB;
+      deliver(B, A, depthB, oppThreatB, retreatedA);
     }
 
     // 退让回撤：后撤方只回退自己上一拍给对方的威胁增量，自费不回撤。
@@ -393,17 +435,19 @@ function playGame(opts) {
 
     // 相克命中优先于被克动作兑现：对方本拍动作正好克制我本拍动作，
     // 且该相克命中未被守住时，我本拍动作被打断，不再产生恐惧与效果。
+    const stopGuardA = !resB.guarded || (cfg.counter && cfg.counter.stopEvenGuarded);
+    const stopGuardB = !resA.guarded || (cfg.counter && cfg.counter.stopEvenGuarded);
     const stoppedA =
       resB.valid &&
       !resB.immune &&
-      !resB.guarded &&
+      stopGuardA &&
       resB.counter &&
       rules.isAttack(decA.action) &&
       rules.counterOf(decB.action) === decA.action;
     const stoppedB =
       resA.valid &&
       !resA.immune &&
-      !resA.guarded &&
+      stopGuardB &&
       resA.counter &&
       rules.isAttack(decB.action) &&
       rules.counterOf(decA.action) === decB.action;
@@ -414,8 +458,8 @@ function playGame(opts) {
       resB = { ...resB, fear: 0, cancelledByCounter: true, markThroat: false, noFaceNext: false, roarDebuffNext: false, comboStart: false, comboBreak: false };
     }
 
-    addFear(state, A, resB.fear);
-    addFear(state, B, resA.fear);
+    addFear(state, A, resB.fear, 'attack:' + resB.action);
+    addFear(state, B, resA.fear, 'attack:' + resA.action);
     if (checkBothFled(state)) break;
 
     // 5) 打断：正在上前的一方被未守住的弱点/相克命中，或已满恐惧
@@ -504,22 +548,35 @@ function playGame(opts) {
       }
     }
 
+    const bandNow = rules.bandOf(rules.gapOf(A.pos, B.pos));
+    state.bandBeats[bandNow] = (state.bandBeats[bandNow] || 0) + 1;
+    if (beat === 7) state.fearAfterBeat8 = { A: A.fear, B: B.fear };
+
     // 9) 僵持
     const noAttack = !rules.isAttack(decA.action) && !rules.isAttack(decB.action);
     const noAdvance = decA.action !== 'advance' && decB.action !== 'advance';
-    if (noAttack && noAdvance) {
+    // 拖延判定：默认要求「既不打也不上前」；triggerOnNoAdvance=true 时只看「无人上前」，
+    // 用于验证「远带对射不算僵持」造成的拖局。
+    const stall = noAdvance && (cfg.stalemate.triggerOnNoAdvance ? true : noAttack);
+    if (stall) {
       state.stalemateCount += 1;
       if (state.stalemateCount === cfg.stalemate.triggerBeats) {
-        addFear(state, A, cfg.stalemate.fearPerTrigger);
-        addFear(state, B, cfg.stalemate.fearPerTrigger);
+        addFear(state, A, cfg.stalemate.fearPerTrigger, 'stalemate');
+        addFear(state, B, cfg.stalemate.fearPerTrigger, 'stalemate');
       }
       if (state.stalemateCount >= cfg.stalemate.shrinkTriggerBeats) {
-        if (A.retreat > 0 && B.retreat > 0) {
+        const gapNow = rules.gapOf(A.pos, B.pos);
+        if (cfg.stalemate.shrinkClosesGap && gapNow >= 3) {
+          // 舞台收缩真正合拢距离：双方各向中间挪 1 格，至少保留 g=1
+          const dir = B.pos > A.pos ? 1 : -1;
+          A.pos += dir;
+          B.pos -= dir;
+        } else if (A.retreat > 0 && B.retreat > 0) {
           A.retreat -= 1;
           B.retreat -= 1;
         } else {
-          addFear(state, A, cfg.stalemate.fearPerTrigger);
-          addFear(state, B, cfg.stalemate.fearPerTrigger);
+          addFear(state, A, cfg.stalemate.fearPerTrigger, 'stalemate');
+          addFear(state, B, cfg.stalemate.fearPerTrigger, 'stalemate');
         }
         state.stalemateCount = 0;
       }
@@ -565,6 +622,11 @@ function playGame(opts) {
     gumCount: state.gumCount,
     gamble: state.gamble,
     rollback: state.rollback,
+    breakdown: state.breakdown,
+    firstAdvancer: state.firstAdvancer,
+    firstAdvanceBeat: state.firstAdvanceBeat === undefined ? null : state.firstAdvanceBeat,
+    fearAfterBeat8: state.fearAfterBeat8,
+    bandBeats: state.bandBeats,
     lastBeat: state.lastBeat,
     trace: state.trace
   };

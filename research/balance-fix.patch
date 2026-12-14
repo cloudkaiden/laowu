@@ -1,0 +1,1570 @@
+diff --git a/research/probe.js b/research/probe.js
+new file mode 100644
+index 0000000..5d7f6e1
+--- /dev/null
++++ b/research/probe.js
+@@ -0,0 +1,807 @@
++// 研究探针：按变体测 V1–V10 与归因指标。只读 sim/lib 与 sim/config，不改源文件、不写 sim/out。
++// 用法：node research/probe.js --variant=baseline --seed=20261214 --games=200
++'use strict';
++
++const fs = require('fs');
++const path = require('path');
++
++const config = require('../sim/config');
++const rules = require('../sim/lib/rules');
++const threat = require('../sim/lib/threat');
++const { playGame } = require('../sim/lib/engine');
++const { createBot, createScript, STYLE_NAMES, SCRIPT_NAMES } = require('../sim/lib/bot');
++
++const STYLE_LABELS = { aggressive: '激进', conservative: '保守', bluff: '诈唬' };
++const SCRIPT_LABELS = {
++  always_advance: '全压线',
++  always_retreat: '全后撤',
++  only_roar: '只吴',
++  only_gaze: '只眼神',
++  only_spine: '只棘背',
++  only_face: '只贴脸',
++  face_loop: '贴脸-压线循环',
++  turtle: '龟缩到超时'
++};
++
++// ---------- 配置快照与变体 ----------
++const SNAPSHOT = JSON.parse(JSON.stringify(config));
++
++function deepClone(x) {
++  return JSON.parse(JSON.stringify(x));
++}
++
++function resetConfig() {
++  for (const key of Object.keys(config)) delete config[key];
++  Object.assign(config, deepClone(SNAPSHOT));
++}
++
++function setPath(obj, pathStr, value) {
++  const parts = pathStr.split('.');
++  let cur = obj;
++  for (let i = 0; i < parts.length - 1; i++) {
++    if (!cur[parts[i]]) cur[parts[i]] = {};
++    cur = cur[parts[i]];
++  }
++  cur[parts[parts.length - 1]] = value;
++}
++
++// 结构/参数候选。R 前缀=结构修复，P 前缀=纯参数。
++const VARIANTS = {
++  baseline: [],
++  // 复现修复前口径：四攻射程判定被静默跳过
++  NOGATE: [['attacks.rangeGate', false]],
++  // R1 移动威胁去部位射程门控：恢复设计值「上前 +5.2」
++  R1: [['threat.movementIgnoreRange', true]],
++  // R2 压线自费凸性：17.5 → 10.5；压线对方威胁 1.8 → 2.2
++  R2: [
++    ['threat.selfCost.pressure.B', 4.2],
++    ['threat.T.pressure', 2.2]
++  ],
++  // R4 贴线补上吴（×0.5），让贴脸在贴线有可读反制
++  R4: [['bands.line', ['face', 'spine', 'roar']]],
++  // R5 被守不再取消相克打断（只降 C 与增量）
++  R5: [['counter.stopEvenGuarded', true]],
++  // F 贴脸退出近带，只在贴线可用
++  F: [['bands.near', ['roar', 'gaze', 'spine']]],
++  R1R2: [
++    ['threat.movementIgnoreRange', true],
++    ['threat.selfCost.pressure.B', 4.2],
++    ['threat.T.pressure', 2.2]
++  ],
++  R1R2F: [
++    ['threat.movementIgnoreRange', true],
++    ['threat.selfCost.pressure.B', 4.2],
++    ['threat.T.pressure', 2.2],
++    ['bands.near', ['roar', 'gaze', 'spine']]
++  ],
++  R1R2FR4: [
++    ['threat.movementIgnoreRange', true],
++    ['threat.selfCost.pressure.B', 4.2],
++    ['threat.T.pressure', 2.2],
++    ['bands.near', ['roar', 'gaze', 'spine']],
++    ['bands.line', ['face', 'spine', 'roar']]
++  ],
++  R6: [['attacks.roar.nearBandMultiplier', 1.0]],
++  BEST: [
++    ['attacks.rangeGate', true],
++    ['threat.movementIgnoreRange', true],
++    ['threat.T.close', 3.318],
++    ['threat.T.rear', 4.799],
++    ['threat.T.roar', 2.569],
++    ['threat.T.gaze', 1.629],
++    ['guard.damageMultiplier', 0.558],
++    ['gum.heal', 16.283],
++    ['counter.multiplier', 1.647],
++    ['threat.selfCost.pressure.B', 2.626],
++    ['threat.T.pressure', 1.99],
++    ['move.retreatMitigation', 0.488],
++    ['move.retreatDodgeFactor', 0.5]
++  ],
++  BESTA: [
++    ['attacks.rangeGate', true],
++    ['threat.movementIgnoreRange', true],
++    ['threat.T.close', 3.318],
++    ['threat.T.rear', 4.799],
++    ['threat.T.roar', 2.569],
++    ['threat.T.gaze', 1.629],
++    ['guard.damageMultiplier', 0.558],
++    ['gum.heal', 16.283],
++    ['counter.multiplier', 1.647],
++    ['threat.selfCost.pressure.B', 2.626],
++    ['threat.T.pressure', 1.99],
++    ['move.retreatMitigation', 0.488],
++    ['move.retreatDodgeFactor', 0.5],
++    ['threat.T.advance', 2.2]
++  ],
++  BESTA2: [
++    ['attacks.rangeGate', true],
++    ['threat.movementIgnoreRange', true],
++    ['threat.T.close', 3.318],
++    ['threat.T.rear', 4.799],
++    ['threat.T.roar', 2.569],
++    ['threat.T.gaze', 1.629],
++    ['guard.damageMultiplier', 0.558],
++    ['gum.heal', 16.283],
++    ['counter.multiplier', 1.647],
++    ['threat.selfCost.pressure.B', 2.626],
++    ['threat.T.pressure', 1.99],
++    ['move.retreatMitigation', 0.488],
++    ['move.retreatDodgeFactor', 0.5],
++    ['threat.T.advance', 2.2],
++    ['threat.T.pressure', 2.4]
++  ],
++  BESTSHA: [
++    ['attacks.rangeGate', true],
++    ['threat.movementIgnoreRange', true],
++    ['threat.T.close', 3.318],
++    ['threat.T.rear', 4.799],
++    ['threat.T.roar', 2.569],
++    ['threat.T.gaze', 1.629],
++    ['guard.damageMultiplier', 0.558],
++    ['gum.heal', 16.283],
++    ['counter.multiplier', 1.647],
++    ['threat.selfCost.pressure.B', 2.626],
++    ['threat.T.pressure', 1.99],
++    ['move.retreatMitigation', 0.488],
++    ['move.retreatDodgeFactor', 0.5],
++    ['threat.T.advance', 2.2],
++    ['stalemate.triggerOnNoAdvance', true],
++    ['stalemate.shrinkClosesGap', true]
++  ],
++  BESTSHAX: [
++    ['attacks.rangeGate', true],
++    ['threat.movementIgnoreRange', true],
++    ['threat.T.close', 3.318],
++    ['threat.T.rear', 4.799],
++    ['threat.T.roar', 2.569],
++    ['threat.T.gaze', 1.629],
++    ['guard.damageMultiplier', 0.558],
++    ['gum.heal', 16.283],
++    ['counter.multiplier', 1.647],
++    ['threat.selfCost.pressure.B', 2.626],
++    ['threat.T.pressure', 1.99],
++    ['move.retreatMitigation', 0.488],
++    ['move.retreatDodgeFactor', 0.5],
++    ['threat.T.advance', 2.2],
++    ['stalemate.triggerOnNoAdvance', true],
++    ['stalemate.shrinkClosesGap', true],
++    ['sim.exposeExactFear', true]
++  ],
++  BESTSHASMART: [
++    ['attacks.rangeGate', true],
++    ['threat.movementIgnoreRange', true],
++    ['threat.T.close', 3.318],
++    ['threat.T.rear', 4.799],
++    ['threat.T.roar', 2.569],
++    ['threat.T.gaze', 1.629],
++    ['guard.damageMultiplier', 0.558],
++    ['gum.heal', 16.283],
++    ['counter.multiplier', 1.647],
++    ['threat.selfCost.pressure.B', 2.626],
++    ['threat.T.pressure', 1.99],
++    ['move.retreatMitigation', 0.488],
++    ['move.retreatDodgeFactor', 0.5],
++    ['threat.T.advance', 2.2],
++    ['stalemate.triggerOnNoAdvance', true],
++    ['stalemate.shrinkClosesGap', true],
++    ['bots.aggressive.nearSpine', 1],
++    ['bots.conservative.nearSpine', 1],
++    ['bots.bluff.nearSpine', 1]
++  ],
++  BESTSHABOT: [
++    ['attacks.rangeGate', true],
++    ['threat.movementIgnoreRange', true],
++    ['threat.T.close', 3.318],
++    ['threat.T.rear', 4.799],
++    ['threat.T.roar', 2.569],
++    ['threat.T.gaze', 1.629],
++    ['guard.damageMultiplier', 0.558],
++    ['gum.heal', 16.283],
++    ['counter.multiplier', 1.647],
++    ['threat.selfCost.pressure.B', 2.626],
++    ['threat.T.pressure', 1.99],
++    ['move.retreatMitigation', 0.488],
++    ['move.retreatDodgeFactor', 0.5],
++    ['threat.T.advance', 2.2],
++    ['stalemate.triggerOnNoAdvance', true],
++    ['stalemate.shrinkClosesGap', true],
++    ['bots.aggressive.fearTolerance', 65],
++    ['bots.conservative.fearTolerance', 65],
++    ['bots.bluff.fearTolerance', 65],
++    ['bots.aggressive.gumFear', 75],
++    ['bots.conservative.gumFear', 75],
++    ['bots.bluff.gumFear', 75],
++    ['bots.aggressive.mixTemperature', 0.3],
++    ['bots.conservative.mixTemperature', 0.3],
++    ['bots.bluff.mixTemperature', 0.3]
++  ],
++  BESTSH: [
++    ['attacks.rangeGate', true],
++    ['threat.movementIgnoreRange', true],
++    ['threat.T.close', 3.318],
++    ['threat.T.rear', 4.799],
++    ['threat.T.roar', 2.569],
++    ['threat.T.gaze', 1.629],
++    ['guard.damageMultiplier', 0.558],
++    ['gum.heal', 16.283],
++    ['counter.multiplier', 1.647],
++    ['threat.selfCost.pressure.B', 2.626],
++    ['threat.T.pressure', 1.99],
++    ['move.retreatMitigation', 0.488],
++    ['move.retreatDodgeFactor', 0.5],
++    ['stalemate.triggerOnNoAdvance', true],
++    ['stalemate.shrinkClosesGap', true]
++  ],
++  // G = 修复射程门控后的基线；以下候选都在 G 之上
++  GR1: [['threat.movementIgnoreRange', true]],
++  GR1R2: [
++    ['attacks.rangeGate', true],
++    ['threat.movementIgnoreRange', true],
++    ['threat.selfCost.pressure.B', 2.4],
++    ['threat.T.pressure', 2.2]
++  ],
++  GR1R2D: [
++    ['attacks.rangeGate', true],
++    ['threat.movementIgnoreRange', true],
++    ['threat.selfCost.pressure.B', 2.4],
++    ['threat.T.pressure', 2.2],
++    ['move.retreatMitigation', 0.5],
++    ['move.retreatDodgeFactor', 0.4]
++  ],
++  GR1R2DR4: [
++    ['attacks.rangeGate', true],
++    ['threat.movementIgnoreRange', true],
++    ['threat.selfCost.pressure.B', 2.4],
++    ['threat.T.pressure', 2.2],
++    ['move.retreatMitigation', 0.5],
++    ['move.retreatDodgeFactor', 0.4],
++    ['bands.line', ['face', 'spine', 'roar']]
++  ],
++  // D 退让代价：后撤不再近乎免费化解接近威胁
++  D1: [
++    ['threat.movementIgnoreRange', true],
++    ['move.retreatMitigation', 0.5],
++    ['move.retreatDodgeFactor', 0.4]
++  ],
++  D2: [
++    ['threat.movementIgnoreRange', true],
++    ['threat.selfCost.pressure.B', 2.4],
++    ['threat.T.pressure', 2.2],
++    ['move.retreatMitigation', 0.5],
++    ['move.retreatDodgeFactor', 0.4]
++  ],
++  D3: [
++    ['threat.movementIgnoreRange', true],
++    ['threat.selfCost.pressure.B', 2.4],
++    ['threat.T.pressure', 2.2],
++    ['move.retreatMitigation', 0.5],
++    ['move.retreatDodgeFactor', 0.4],
++    ['bands.near', ['roar', 'gaze', 'spine']],
++    ['bands.line', ['face', 'spine', 'roar']],
++    ['counter.stopEvenGuarded', true]
++  ],
++  E1: [
++    ['threat.movementIgnoreRange', true],
++    ['threat.selfCost.pressure.B', 2.4],
++    ['threat.T.pressure', 2.2],
++    ['move.retreatMitigation', 0.5],
++    ['move.retreatDodgeFactor', 0.4],
++    ['counter.stopEvenGuarded', true]
++  ],
++  E2: [
++    ['threat.movementIgnoreRange', true],
++    ['threat.selfCost.pressure.B', 2.4],
++    ['threat.T.pressure', 2.2],
++    ['move.retreatMitigation', 0.5],
++    ['move.retreatDodgeFactor', 0.4],
++    ['counter.stopEvenGuarded', true],
++    ['bands.line', ['face', 'spine', 'roar']]
++  ],
++  D4: [
++    ['threat.movementIgnoreRange', true],
++    ['threat.selfCost.pressure.B', 2.4],
++    ['threat.T.pressure', 2.2],
++    ['move.retreatMitigation', 0.5],
++    ['move.retreatDodgeFactor', 0.4],
++    ['bands.near', ['roar', 'gaze', 'spine']],
++    ['bands.line', ['face', 'spine', 'roar']],
++    ['counter.stopEvenGuarded', true],
++    ['attacks.roar.nearBandMultiplier', 1.0]
++  ],
++  S: [
++    ['threat.movementIgnoreRange', true],
++    ['threat.selfCost.pressure.B', 4.2],
++    ['threat.T.pressure', 2.2],
++    ['bands.near', ['roar', 'gaze', 'spine']],
++    ['bands.line', ['face', 'spine', 'roar']],
++    ['counter.stopEvenGuarded', true],
++    ['attacks.roar.nearBandMultiplier', 1.0]
++  ],
++  // bot 参数消融：只统一保命参数，保留性格参数
++  BOTGUM: [
++    ['bots.aggressive.gumFear', 75],
++    ['bots.conservative.gumFear', 75],
++    ['bots.bluff.gumFear', 75],
++    ['bots.aggressive.eyeTargetChance', 0.03],
++    ['bots.conservative.eyeTargetChance', 0.03],
++    ['bots.bluff.eyeTargetChance', 0.03]
++  ],
++  BOTFEAR: [
++    ['bots.aggressive.fearTolerance', 65],
++    ['bots.conservative.fearTolerance', 65],
++    ['bots.bluff.fearTolerance', 65],
++    ['bots.aggressive.gumFear', 75],
++    ['bots.conservative.gumFear', 75],
++    ['bots.bluff.gumFear', 75],
++    ['bots.aggressive.mixTemperature', 0.3],
++    ['bots.conservative.mixTemperature', 0.3],
++    ['bots.bluff.mixTemperature', 0.3]
++  ],
++  SBOTFEAR: [
++    ['threat.movementIgnoreRange', true],
++    ['threat.selfCost.pressure.B', 4.2],
++    ['threat.T.pressure', 2.2],
++    ['bands.near', ['roar', 'gaze', 'spine']],
++    ['bands.line', ['face', 'spine', 'roar']],
++    ['counter.stopEvenGuarded', true],
++    ['attacks.roar.nearBandMultiplier', 1.0],
++    ['bots.aggressive.fearTolerance', 65],
++    ['bots.conservative.fearTolerance', 65],
++    ['bots.bluff.fearTolerance', 65],
++    ['bots.aggressive.gumFear', 75],
++    ['bots.conservative.gumFear', 75],
++    ['bots.bluff.gumFear', 75],
++    ['bots.aggressive.mixTemperature', 0.3],
++    ['bots.conservative.mixTemperature', 0.3],
++    ['bots.bluff.mixTemperature', 0.3]
++  ],
++  R1R2FR4R5: [
++    ['threat.movementIgnoreRange', true],
++    ['threat.selfCost.pressure.B', 4.2],
++    ['threat.T.pressure', 2.2],
++    ['bands.near', ['roar', 'gaze', 'spine']],
++    ['bands.line', ['face', 'spine', 'roar']],
++    ['counter.stopEvenGuarded', true]
++  ]
++};
++
++function applyVariant(name) {
++  const patch = VARIANTS[name];
++  if (!patch) throw new Error('unknown variant: ' + name + '\n可选：' + Object.keys(VARIANTS).join(', '));
++  for (const [p, v] of patch) setPath(config, p, v);
++}
++
++// ---------- 研究用固定打法（只在探针内，不进 sim/lib） ----------
++function researchPolicy(name) {
++  return {
++    name,
++    decide(obs, rng) {
++      const legal = obs.legalActions;
++      const has = (a) => legal.includes(a);
++      const pick = (...xs) => xs.find(has) || 'stand';
++      let action = 'stand';
++      let guard = ['face', 'throat'];
++      switch (name) {
++        case 'face_spam':
++          action = obs.g > 2 ? pick('advance') : pick('face');
++          guard = ['face', 'throat'];
++          break;
++        case 'line_rush':
++          action = obs.g > 1 ? pick('advance') : pick('face');
++          guard = ['face', 'back'];
++          break;
++        case 'roar_poke':
++          action = pick('roar', 'retreat');
++          guard = ['throat', 'face'];
++          break;
++        case 'gaze_poke':
++          action = pick('gaze', 'retreat');
++          guard = ['eye', 'face'];
++          break;
++        case 'spine_poke':
++          action = pick('spine', 'advance');
++          guard = ['back', 'face'];
++          break;
++        case 'anti_face':
++          // 不护脸：让「吴克贴脸」的打断真正生效
++          action = obs.oppLast === 'face' && has('roar') ? 'roar' : pick('face', 'advance', 'stand');
++          guard = ['throat', 'back'];
++          break;
++        case 'anti_turtle':
++          action = obs.g > 1 ? pick('advance') : pick('face', 'spine');
++          guard = ['face', 'back'];
++          break;
++        default:
++          action = 'stand';
++      }
++      const guard2 = [...new Set(guard)];
++      for (const part of rules.BODY_PARTS) {
++        if (guard2.length >= 2) break;
++        if (!guard2.includes(part)) guard2.push(part);
++      }
++      return {
++        action,
++        guard: guard2.slice(0, 2),
++        gum: rng() < 0.02,
++        faceTarget: obs.oppBreak || 'face',
++        gazeTarget: 'throat'
++      };
++    }
++  };
++}
++
++const RESEARCH_SCRIPTS = ['face_spam', 'line_rush', 'roar_poke', 'gaze_poke', 'spine_poke', 'anti_face', 'anti_turtle'];
++
++// ---------- 参数 ----------
++function readArg(name, fallback) {
++  const prefix = `--${name}=`;
++  const hit = process.argv.find((a) => a.startsWith(prefix));
++  return hit ? hit.slice(prefix.length) : fallback;
++}
++
++const ARGS = {
++  variant: readArg('variant', 'baseline'),
++  seed: Number(readArg('seed', 20261214)),
++  games: Number(readArg('games', 400)),
++  scriptGames: Number(readArg('script-games', 100)),
++  duelGames: Number(readArg('duel-games', 100)),
++  gaps: String(readArg('gaps', '1,2,3,4')).split(',').map(Number),
++  out: readArg('out', null)
++};
++const GAPS = ARGS.gaps;
++
++// ---------- 单局跑批 ----------
++function emptyCell() {
++  return {
++    games: 0,
++    winsA: 0,
++    winsB: 0,
++    double: 0,
++    timeout: 0,
++    draw: 0,
++    beats: 0,
++    firstAdv: { A: 0, B: 0, both: 0, none: 0 },
++    firstAdvDec: 0,
++    firstAdvDecWins: 0,
++    earlyAdvDec: 0,
++    earlyAdvDecWins: 0,
++    lead8: { lead: 0, win: 0 },
++    actionsA: {},
++    actionsB: {},
++    gamble: { attempts: 0, contacts: 0 },
++    breakdown: null,
++    bandBeats: {}
++  };
++}
++
++function addBreakdown(dst, src) {
++  if (!src) return;
++  for (const side of ['A', 'B']) {
++    if (!dst[side]) dst[side] = {};
++    for (const key of Object.keys(src[side])) {
++      dst[side][key] = (dst[side][key] || 0) + src[side][key];
++    }
++  }
++}
++
++function addBand(dst, src) {
++  for (const key of Object.keys(src || {})) dst[key] = (dst[key] || 0) + src[key];
++}
++
++function runCell(gap, styleA, styleB, games, seedBase, opts) {
++  const cell = emptyCell();
++  const policyA = opts.policyA || createBot(styleA, null, config);
++  const policyB = opts.policyB || createBot(styleB, null, config);
++  const wantBreakdown = !!opts.breakdown;
++  const mirror = styleA === styleB;
++  if (wantBreakdown) cell.breakdown = { A: {}, B: {} };
++  for (let i = 0; i < games; i++) {
++    const rec = playGame({
++      startGap: gap,
++      seed: seedBase + i,
++      policyA,
++      policyB,
++      styleA,
++      styleB,
++      cfg: config,
++      breakdown: wantBreakdown
++    });
++    cell.games += 1;
++    cell.beats += rec.outcome.beats;
++    const w = rec.outcome.winner;
++    if (w === 'A') cell.winsA += 1;
++    else if (w === 'B') cell.winsB += 1;
++    if (rec.outcome.kind === 'double') cell.double += 1;
++    if (rec.outcome.kind === 'timeout') cell.timeout += 1;
++    if (rec.outcome.kind === 'timeout' && w === null) cell.draw += 1;
++    cell.gamble.attempts += rec.gamble.attempts;
++    cell.gamble.contacts += rec.gamble.contacts;
++    addBand(cell.bandBeats, rec.bandBeats);
++    if (wantBreakdown) addBreakdown(cell.breakdown, rec.breakdown);
++    if (mirror) {
++      const fa = rec.firstAdvancer || 'none';
++      cell.firstAdv[fa] = (cell.firstAdv[fa] || 0) + 1;
++      if ((w === 'A' || w === 'B') && (fa === 'A' || fa === 'B')) {
++        cell.firstAdvDec += 1;
++        if (fa === w) cell.firstAdvDecWins += 1;
++        if (rec.firstAdvanceBeat !== null && rec.firstAdvanceBeat <= 2) {
++          cell.earlyAdvDec += 1;
++          if (fa === w) cell.earlyAdvDecWins += 1;
++        }
++      }
++      if (w === 'A' || w === 'B') {
++        const f8 = rec.fearAfterBeat8;
++        if (f8 && f8.A !== f8.B) {
++          const leader = f8.A < f8.B ? 'A' : 'B';
++          cell.lead8.lead += 1;
++          if (leader === w) cell.lead8.win += 1;
++        }
++      }
++    }
++    // 动作结构：镜像局按一侧统计，避免同风格双计
++    if (mirror) {
++      for (const a of Object.keys(rec.actionCounts)) {
++        cell.actionsA[a] = (cell.actionsA[a] || 0) + rec.actionCounts[a];
++      }
++    }
++  }
++  return cell;
++}
++
++let CELL_INDEX = 0;
++function nextSeed() {
++  CELL_INDEX += 1;
++  return ARGS.seed + CELL_INDEX * 10000;
++}
++
++// ---------- 指标 ----------
++function pct(x) {
++  return Number.isFinite(x) ? Number(x * 100).toFixed(1) : '—';
++}
++
++function decisive(cell) {
++  return cell.winsA + cell.winsB;
++}
++
++function runProbe() {
++  resetConfig();
++  applyVariant(ARGS.variant);
++  // 探针统一用独立随机流做座位对称测量（不影响 sim/run.js 默认口径）
++  config.sim.splitRng = true;
++  const seed = ARGS.seed;
++  const games = ARGS.games;
++
++  // 1) 风格矩阵（每格单一座位；转置格由另一座位覆盖）
++  const cells = {};
++  for (const gap of GAPS) {
++    for (const a of STYLE_NAMES) {
++      for (const b of STYLE_NAMES) {
++        cells[`${gap}|${a}|${b}`] = runCell(gap, a, b, games, nextSeed(), { breakdown: true });
++      }
++    }
++  }
++
++  // 2) 固定打法（官方 8 条）
++  const scripts = {};
++  for (const gap of GAPS) {
++    for (const name of SCRIPT_NAMES) {
++      const script = createScript(name);
++      const per = { script: name, gap, decisive: 0, wins: 0, double: 0, timeout: 0, draw: 0 };
++      for (const style of STYLE_NAMES) {
++        const bot = createBot(style, null, config);
++        for (const seat of ['A', 'B']) {
++          const cell = runCell(gap, seat === 'A' ? bot.name : name, seat === 'A' ? name : bot.name, ARGS.scriptGames, nextSeed(), {
++            policyA: seat === 'A' ? bot : script,
++            policyB: seat === 'A' ? script : bot
++          });
++          per.decisive += decisive(cell);
++          per.wins += seat === 'A' ? cell.winsB : cell.winsA;
++          per.double += cell.double;
++          per.timeout += cell.timeout;
++          per.draw += cell.draw;
++        }
++      }
++      per.winRate = per.decisive ? per.wins / per.decisive : null;
++      scripts[`${gap}|${name}`] = per;
++    }
++  }
++
++  // 3) 研究打法互打（看支配解有没有反制）
++  const duels = {};
++  for (const gap of [Math.min(...GAPS), Math.max(...GAPS)]) {
++    for (const a of RESEARCH_SCRIPTS) {
++      for (const b of RESEARCH_SCRIPTS) {
++        const cell = runCell(gap, a, b, ARGS.duelGames, nextSeed(), {
++          policyA: researchPolicy(a),
++          policyB: researchPolicy(b)
++        });
++        duels[`${gap}|${a}|${b}`] = {
++          games: cell.games,
++          aWin: decisive(cell) ? cell.winsA / decisive(cell) : null,
++          double: cell.double / cell.games,
++          draw: cell.draw / cell.games
++        };
++      }
++    }
++  }
++
++  // 4) V1 / V2 / V9 / V10
++  const perGap = {};
++  for (const gap of GAPS) {
++    const styleRate = {};
++    for (const a of STYLE_NAMES) {
++      styleRate[a] = {};
++      for (const b of STYLE_NAMES) {
++        if (a === b) {
++          styleRate[a][b] = 0.5;
++        } else {
++          const ab = cells[`${gap}|${a}|${b}`];
++          const ba = cells[`${gap}|${b}|${a}`];
++          const dec = decisive(ab) + decisive(ba);
++          styleRate[a][b] = dec ? (ab.winsA + ba.winsB) / dec : null;
++        }
++      }
++    }
++    const spreads = {};
++    for (const b of STYLE_NAMES) {
++      const rates = STYLE_NAMES.map((a) => styleRate[a][b]).filter((x) => x !== null);
++      spreads[b] = rates.length ? Math.max(...rates) - Math.min(...rates) : null;
++    }
++    let mixA = 0;
++    let mixB = 0;
++    for (const a of STYLE_NAMES) {
++      const c = cells[`${gap}|${a}|${a}`];
++      mixA += c.winsA;
++      mixB += c.winsB;
++    }
++    const seat = { pooled: mixA + mixB ? Math.abs(mixA - mixB) / (mixA + mixB) : null };
++    let double = 0;
++    let timeout = 0;
++    let gamesGap = 0;
++    let beats = 0;
++    let gambleAttempts = 0;
++    let gambleContacts = 0;
++    let firstAdvGames = 0;
++    let firstAdvWins = 0;
++    let earlyGames = 0;
++    let earlyWins = 0;
++    let leadGames = 0;
++    let leadWins = 0;
++    let firstAdvAll = 0;
++    let firstAdvAllWins = 0;
++    for (const a of STYLE_NAMES) {
++      for (const b of STYLE_NAMES) {
++        const c = cells[`${gap}|${a}|${b}`];
++        double += c.double;
++        timeout += c.timeout;
++        gamesGap += c.games;
++        beats += c.beats;
++        gambleAttempts += c.gamble.attempts;
++        gambleContacts += c.gamble.contacts;
++        if (a === b) {
++          for (const side of ['A', 'B']) {
++            firstAdvAll += c.firstAdv[side];
++            if (side === 'A') firstAdvAllWins += c.winsA;
++            else firstAdvAllWins += c.winsB;
++          }
++          firstAdvGames += c.firstAdvDec;
++          firstAdvWins += c.firstAdvDecWins;
++          earlyGames += c.earlyAdvDec;
++          earlyWins += c.earlyAdvDecWins;
++          leadGames += c.lead8.lead;
++          leadWins += c.lead8.win;
++        }
++      }
++    }
++    perGap[gap] = {
++      styleRate,
++      spreads,
++      seat,
++      double: double / gamesGap,
++      timeout: timeout / gamesGap,
++      avgBeats: beats / gamesGap,
++      gamble: gambleAttempts ? gambleContacts / gambleAttempts : null,
++      gambleAttemptsPerGame: gambleAttempts / gamesGap,
++      // V9：镜像同策略决胜局里，先上前一方的胜率
++      firstAdvRate: firstAdvGames ? firstAdvWins / firstAdvGames : null,
++      earlyAdvRate: earlyGames ? earlyWins / earlyGames : null,
++      leadRate: leadGames ? leadWins / leadGames : null,
++      seatBias: seat.pooled
++    };
++  }
++
++  let allA = 0;
++  let allB = 0;
++  for (const gap of GAPS) {
++    for (const a of STYLE_NAMES) {
++      const c = cells[`${gap}|${a}|${a}`];
++      allA += c.winsA;
++      allB += c.winsB;
++    }
++  }
++  const v1 = allA + allB ? Math.abs(allA - allB) / (allA + allB) : null;
++  return { variant: ARGS.variant, seed, games, gaps: GAPS, cells, scripts, duels, perGap, v1 };
++}
++
++// ---------- 汇总输出 ----------
++function main() {
++  const result = runProbe();
++  const lines = [];
++  const f = (x) => (x === null || x === undefined ? '—' : Number(x).toFixed(1));
++  const pp = (x) => (x === null || x === undefined ? '—' : `${(x * 100).toFixed(1)}`);
++
++  lines.push(`# 研究探针 · 变体 ${result.variant}`);
++  lines.push('');
++  lines.push(`种子 ${result.seed}；每格 ${result.games} 局；起始格差 ${result.gaps.join('/')}。`);
++  lines.push('');
++  lines.push('## V1–V10');
++  lines.push('');
++  lines.push(`**V1 座位偏置（全格差合并）**：${pp(result.v1)}pp`);
++  lines.push('');
++  lines.push('| g | V1 座位偏置 | V2 风格极差 | V4 双输 | V6 超时 | V7 平均拍数 | V8 赌成功率 | V9 先上前胜率 | V10 领先者胜率 |');
++  lines.push('|---|---|---|---|---|---|---|---|---|');
++  for (const gap of result.gaps) {
++    const p = result.perGap[gap];
++    const spread = Math.max(...Object.values(p.spreads).filter((x) => x !== null));
++    lines.push(
++      `| ${gap} | ${pp(p.seatBias)}pp | ${pp(spread)}pp | ${pp(p.double)}% | ${pp(p.timeout)}% | ${f(p.avgBeats)} | ${pp(p.gamble)}% | ${pp(p.firstAdvRate)}%（前2拍 ${pp(p.earlyAdvRate)}%） | ${pp(p.leadRate)}% |`
++    );
++  }
++  lines.push('');
++  lines.push('## 风格决胜胜率（行=玩家，列=AI）');
++  lines.push('');
++  for (const gap of result.gaps) {
++    const p = result.perGap[gap];
++    lines.push(`g=${gap}`);
++    lines.push('');
++    lines.push(`| 行 \\ 列 | ${STYLE_NAMES.map((x) => STYLE_LABELS[x]).join(' | ')} |`);
++    lines.push(`|---|${STYLE_NAMES.map(() => '---').join('|')}|`);
++    for (const a of STYLE_NAMES) {
++      lines.push(`| ${STYLE_LABELS[a]} | ${STYLE_NAMES.map((b) => pp(p.styleRate[a][b])).join(' | ')} |`);
++    }
++    lines.push('');
++  }
++  lines.push('## 官方固定打法自身决胜胜率（>60% 判支配）');
++  lines.push('');
++  lines.push('| g | ' + SCRIPT_NAMES.map((s) => SCRIPT_LABELS[s]).join(' | ') + ' |');
++  lines.push('|---|' + SCRIPT_NAMES.map(() => '---').join('|') + '|');
++  for (const gap of result.gaps) {
++    const row = SCRIPT_NAMES.map((s) => {
++      const x = result.scripts[`${gap}|${s}`];
++      return `${x.winRate === null ? '—' : `${(x.winRate * 100).toFixed(1)}%`}`;
++    });
++    lines.push(`| ${gap} | ${row.join(' | ')} |`);
++  }
++  lines.push('');
++  lines.push('## 研究打法互打（行胜率；g=最小/最大）');
++  lines.push('');
++  for (const gap of [Math.min(...result.gaps), Math.max(...result.gaps)]) {
++    lines.push(`g=${gap}`);
++    lines.push('');
++    lines.push(`| 行 \\ 列 | ${RESEARCH_SCRIPTS.join(' | ')} |`);
++    lines.push(`|---|${RESEARCH_SCRIPTS.map(() => '---').join('|')}|`);
++    for (const a of RESEARCH_SCRIPTS) {
++      const row = RESEARCH_SCRIPTS.map((b) => {
++        const d = result.duels[`${gap}|${a}|${b}`];
++        return d.aWin === null ? '—' : (d.aWin * 100).toFixed(1);
++      });
++      lines.push(`| ${a} | ${row.join(' | ')} |`);
++    }
++    lines.push('');
++  }
++
++  const text = lines.join('\n');
++  console.log(text);
++
++  if (ARGS.out) {
++    const outDir = path.isAbsolute(ARGS.out) ? ARGS.out : path.resolve(__dirname, ARGS.out);
++    fs.mkdirSync(outDir, { recursive: true });
++    fs.writeFileSync(path.join(outDir, `probe-${result.variant}.json`), JSON.stringify(result, null, 2));
++    fs.writeFileSync(path.join(outDir, `probe-${result.variant}.md`), text + '\n');
++    console.log(`\nwrote ${path.join(outDir, `probe-${result.variant}.json`)}`);
++  }
++}
++
++if (require.main === module) main();
++
++module.exports = { VARIANTS, applyVariant, runProbe, resetConfig };
+diff --git a/research/search-balance.js b/research/search-balance.js
+new file mode 100644
+index 0000000..d55fedd
+--- /dev/null
++++ b/research/search-balance.js
+@@ -0,0 +1,330 @@
++// 一轮参数搜索（不迭代逼近）：固定结构，只搜数值，目标 V2/V3/V9 + V4/V6/V10 约束。
++// 用法：node research/search-balance.js --seed=20261221 --games=100 --samples=48
++'use strict';
++
++const fs = require('fs');
++const path = require('path');
++const config = require('../sim/config');
++const { playGame } = require('../sim/lib/engine');
++const { createBot, createScript, STYLE_NAMES, SCRIPT_NAMES } = require('../sim/lib/bot');
++
++const SNAPSHOT = JSON.parse(JSON.stringify(config));
++const STYLES = STYLE_NAMES;
++const GAPS = [1, 2, 3, 4];
++
++function reset() {
++  for (const key of Object.keys(config)) delete config[key];
++  Object.assign(config, JSON.parse(JSON.stringify(SNAPSHOT)));
++}
++
++// 固定结构：修复射程门控 + 逼近感不受部位射程门控 + 压线成本凸性 + 退让代价
++function applyStructure() {
++  config.attacks.rangeGate = true;
++  config.threat.movementIgnoreRange = true;
++  config.threat.selfCost.pressure.B = 2.4;
++  config.threat.T.pressure = 2.2;
++  config.move.retreatMitigation = 0.5;
++  config.move.retreatDodgeFactor = 0.4;
++  config.sim.splitRng = true;
++}
++
++function readArg(name, fallback) {
++  const p = `--${name}=`;
++  const hit = process.argv.find((a) => a.startsWith(p));
++  return hit ? hit.slice(p.length) : fallback;
++}
++
++const SEED = Number(readArg('seed', 20261221));
++const GAMES = Number(readArg('games', 100));
++const SCRIPT_GAMES = Number(readArg('script-games', 40));
++const SAMPLES = Number(readArg('samples', 48));
++const OUT = readArg('out', 'out/search-balance');
++
++function rngFactory(seed) {
++  let s = seed >>> 0;
++  return function rng() {
++    s = (s + 0x6d2b79f5) >>> 0;
++    let t = s;
++    t = Math.imul(t ^ (t >>> 15), t | 1);
++    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
++    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
++  };
++}
++
++const rng = rngFactory(SEED);
++let cellSeed = SEED;
++
++function runCell(gap, styleA, styleB, games, policyA, policyB) {
++  cellSeed += 10000;
++  let gamesN = 0;
++  let winsA = 0;
++  let winsB = 0;
++  let double = 0;
++  let timeout = 0;
++  let draw = 0;
++  let beats = 0;
++  let gambleAttempts = 0;
++  let gambleContacts = 0;
++  let firstAdvDec = 0;
++  let firstAdvDecWins = 0;
++  let lead = 0;
++  let leadWin = 0;
++  const mirror = styleA === styleB;
++  const A = policyA || createBot(styleA, null, config);
++  const B = policyB || createBot(styleB, null, config);
++  for (let i = 0; i < games; i++) {
++    const rec = playGame({
++      startGap: gap,
++      seed: cellSeed + i,
++      policyA: A,
++      policyB: B,
++      styleA,
++      styleB,
++      cfg: config
++    });
++    gamesN += 1;
++    beats += rec.outcome.beats;
++    const w = rec.outcome.winner;
++    if (w === 'A') winsA += 1;
++    else if (w === 'B') winsB += 1;
++    if (rec.outcome.kind === 'double') double += 1;
++    if (rec.outcome.kind === 'timeout') timeout += 1;
++    if (rec.outcome.kind === 'timeout' && w === null) draw += 1;
++    gambleAttempts += rec.gamble.attempts;
++    gambleContacts += rec.gamble.contacts;
++    if (mirror && (w === 'A' || w === 'B')) {
++      const fa = rec.firstAdvancer;
++      if (fa === 'A' || fa === 'B') {
++        firstAdvDec += 1;
++        if (fa === w) firstAdvDecWins += 1;
++      }
++      const f8 = rec.fearAfterBeat8;
++      if (f8 && f8.A !== f8.B) {
++        lead += 1;
++        if ((f8.A < f8.B ? 'A' : 'B') === w) leadWin += 1;
++      }
++    }
++  }
++  return { gamesN, winsA, winsB, double, timeout, draw, beats, gambleAttempts, gambleContacts, firstAdvDec, firstAdvDecWins, lead, leadWin };
++}
++
++function evaluate() {
++  const cells = {};
++  for (const gap of GAPS) {
++    for (const a of STYLES) {
++      for (const b of STYLES) {
++        cells[`${gap}|${a}|${b}`] = runCell(gap, a, b, GAMES);
++      }
++    }
++  }
++  const byGap = {};
++  for (const gap of GAPS) {
++    let dbl = 0;
++    let tmo = 0;
++    let games = 0;
++    let beats = 0;
++    let ga = 0;
++    let gc = 0;
++    let faDec = 0;
++    let faWin = 0;
++    let lead = 0;
++    let leadWin = 0;
++    let seatA = 0;
++    let seatB = 0;
++    for (const a of STYLES) {
++      for (const b of STYLES) {
++        const c = cells[`${gap}|${a}|${b}`];
++        dbl += c.double;
++        tmo += c.timeout;
++        games += c.gamesN;
++        beats += c.beats;
++        ga += c.gambleAttempts;
++        gc += c.gambleContacts;
++        if (a === b) {
++          faDec += c.firstAdvDec;
++          faWin += c.firstAdvDecWins;
++          lead += c.lead;
++          leadWin += c.leadWin;
++          seatA += c.winsA;
++          seatB += c.winsB;
++        }
++      }
++    }
++    byGap[gap] = {
++      double: dbl / games,
++      timeout: tmo / games,
++      avgBeats: beats / games,
++      gamble: ga ? gc / ga : null,
++      firstAdv: faDec ? faWin / faDec : null,
++      lead: lead ? leadWin / lead : null,
++      seat: seatA + seatB ? Math.abs(seatA - seatB) / (seatA + seatB) : null
++    };
++  }
++  // V2：同一 AI 下三种玩家风格的决胜胜率极差
++  const styleRate = (gap, a, b) => {
++    if (a === b) return 0.5;
++    const ab = cells[`${gap}|${a}|${b}`];
++    const ba = cells[`${gap}|${b}|${a}`];
++    const dec = ab.winsA + ab.winsB + ba.winsA + ba.winsB;
++    return dec ? (ab.winsA + ba.winsB) / dec : null;
++  };
++  let v2 = 0;
++  for (const gap of GAPS) {
++    for (const b of STYLES) {
++      const rates = STYLES.map((a) => styleRate(gap, a, b)).filter((x) => x !== null);
++      v2 = Math.max(v2, Math.max(...rates) - Math.min(...rates));
++    }
++  }
++  // V3：官方固定打法自身决胜胜率
++  let v3 = 0;
++  let v3who = '';
++  for (const gap of GAPS) {
++    for (const name of SCRIPT_NAMES) {
++      const script = createScript(name);
++      let dec = 0;
++      let wins = 0;
++      for (const style of STYLES) {
++        const bot = createBot(style, null, config);
++        for (const seat of ['A', 'B']) {
++          const c = runCell(gap, seat === 'A' ? style : name, seat === 'A' ? name : style, SCRIPT_GAMES, seat === 'A' ? bot : script, seat === 'A' ? script : bot);
++          dec += c.winsA + c.winsB;
++          wins += seat === 'A' ? c.winsB : c.winsA;
++        }
++      }
++      const r = dec ? wins / dec : 0;
++      if (r > v3) {
++        v3 = r;
++        v3who = `${name}@g${gap}`;
++      }
++    }
++  }
++  const v6 = Math.max(...GAPS.map((g) => byGap[g].timeout));
++  const v9 = Math.min(...GAPS.map((g) => byGap[g].firstAdv ?? 1));
++  const v10 = Math.max(...GAPS.map((g) => byGap[g].lead ?? 0));
++  const v1 = (() => {
++    let a = 0;
++    let b = 0;
++    for (const gap of GAPS) {
++      for (const s of STYLES) {
++        a += cells[`${gap}|${s}|${s}`].winsA;
++        b += cells[`${gap}|${s}|${s}`].winsB;
++      }
++    }
++    return a + b ? Math.abs(a - b) / (a + b) : null;
++  })();
++  const avgBeats = GAPS.map((g) => byGap[g].avgBeats);
++  const v7ok = Math.min(...avgBeats) >= 11.5 && Math.max(...avgBeats) <= 18;
++  const v4g4 = byGap[4].double;
++  const v5 = GAPS.every((g, i) => i === 0 || byGap[g].double <= byGap[GAPS[i - 1]].double + 0.005);
++
++  const penalty =
++    120 * Math.max(0, v2 - 0.15) +
++    100 * Math.max(0, v3 - 0.6) +
++    100 * Math.max(0, 0.45 - v9) +
++    100 * Math.max(0, v4g4 - 0.2) +
++    100 * Math.max(0, v6 - 0.1) +
++    60 * Math.max(0, v10 - 0.75) +
++    (v5 ? 0 : 20) +
++    (v7ok ? 0 : 20) +
++    20 * Math.max(0, (v1 || 0) - 0.03);
++
++  return { v1, v2, v3, v3who, v4g4, v5, v6, avgBeats, v9, v10, penalty, byGap };
++}
++
++const PARAM_SPECS = [
++  ['attacks.closeT', 3.0, 4.3],
++  ['attacks.rearT', 3.9, 5.0],
++  ['attacks.roarT', 2.1, 3.0],
++  ['attacks.gazeT', 1.15, 1.8],
++  ['guard.mult', 0.45, 0.7],
++  ['gum.heal', 8, 18],
++  ['counter.mult', 1.3, 1.8],
++  ['pressure.selfB', 1.8, 3.0],
++  ['pressure.T', 1.8, 2.6],
++  ['retreat.mitigation', 0, 0.6],
++  ['retreat.dodge', 0, 0.5]
++];
++
++function applyParams(p) {
++  applyStructure();
++  config.threat.T.close = p['attacks.closeT'];
++  config.threat.T.rear = p['attacks.rearT'];
++  config.threat.T.roar = p['attacks.roarT'];
++  config.threat.T.gaze = p['attacks.gazeT'];
++  config.guard.damageMultiplier = p['guard.mult'];
++  config.gum.heal = p['gum.heal'];
++  config.counter.multiplier = p['counter.mult'];
++  config.threat.selfCost.pressure.B = p['pressure.selfB'];
++  config.threat.T.pressure = p['pressure.T'];
++  config.move.retreatMitigation = p['retreat.mitigation'];
++  config.move.retreatDodgeFactor = p['retreat.dodge'];
++}
++
++function randomParams() {
++  const p = {};
++  for (const [k, lo, hi] of PARAM_SPECS) p[k] = lo + rng() * (hi - lo);
++  return p;
++}
++
++function round3(p) {
++  const o = {};
++  for (const k of Object.keys(p)) o[k] = Math.round(p[k] * 1000) / 1000;
++  return o;
++}
++
++function perturb(p) {
++  const o = { ...p };
++  const n = 1 + Math.floor(rng() * 3);
++  for (let i = 0; i < n; i++) {
++    const [k, lo, hi] = PARAM_SPECS[Math.floor(rng() * PARAM_SPECS.length)];
++    o[k] = Math.min(hi, Math.max(lo, o[k] + (rng() * 2 - 1) * (hi - lo) * 0.25));
++  }
++  return o;
++}
++
++function main() {
++  const evaluated = [];
++  const total = SAMPLES + 1;
++  for (let i = 0; i < total; i++) {
++    const p = i === 0 ? {
++      'attacks.closeT': SNAPSHOT.threat.T.close,
++      'attacks.rearT': SNAPSHOT.threat.T.rear,
++      'attacks.roarT': SNAPSHOT.threat.T.roar,
++      'attacks.gazeT': SNAPSHOT.threat.T.gaze,
++      'guard.mult': SNAPSHOT.guard.damageMultiplier,
++      'gum.heal': SNAPSHOT.gum.heal,
++      'counter.mult': SNAPSHOT.counter.multiplier,
++      'pressure.selfB': 2.4,
++      'pressure.T': 2.2,
++      'retreat.mitigation': 0.5,
++      'retreat.dodge': 0.4
++    } : randomParams();
++    reset();
++    applyParams(p);
++    const m = evaluate();
++    evaluated.push({ params: round3(p), metrics: m });
++    process.stdout.write(
++      `  ${i + 1}/${total} pen=${m.penalty.toFixed(1)} V2=${(m.v2 * 100).toFixed(1)} V3=${(m.v3 * 100).toFixed(1)} V6=${(m.v6 * 100).toFixed(1)} V9=${(m.v9 * 100).toFixed(1)}\n`
++    );
++  }
++  // 局部扰动：只对前 3 名各扰 3 个（一次性，不再迭代）
++  evaluated.sort((x, y) => x.metrics.penalty - y.metrics.penalty);
++  const seeds = evaluated.slice(0, 3).map((e) => e.params);
++  for (const base of seeds) {
++    for (let j = 0; j < 3; j++) {
++      const p = perturb(base);
++      reset();
++      applyParams(p);
++      const m = evaluate();
++      evaluated.push({ params: round3(p), metrics: m });
++    }
++  }
++  evaluated.sort((x, y) => x.metrics.penalty - y.metrics.penalty);
++  const best = evaluated[0];
++  const outDir = path.isAbsolute(OUT) ? OUT : path.resolve(__dirname, OUT);
++  fs.mkdirSync(outDir, { recursive: true });
++  fs.writeFileSync(path.join(outDir, 'search-balance.json'), JSON.stringify({ seed: SEED, games: GAMES, evaluated }, null, 2));
++  console.log('\nBEST', JSON.stringify(best, null, 2));
++}
++
++main();
+diff --git a/sim/config.js b/sim/config.js
+index 42aac0e..33473dc 100644
+--- a/sim/config.js
++++ b/sim/config.js
+@@ -22,9 +22,12 @@ module.exports = {
+   // 四攻
+   attacks: {
+     face: { baseFear: 14, breakPart: 'face' },
+-    roar: { baseFear: 8, nearBandMultiplier: 0.5, breakPart: 'throat' },
++    roar: { baseFear: 8, nearBandMultiplier: 0.5, lineBandMultiplier: 0.5, breakPart: 'throat' },
+     gaze: { baseFear: 4, breakPart: 'eye', markPart: 'throat', markBeats: 2 },
+-    spine: { baseFear: 11, breakPart: 'back' }
++    spine: { baseFear: 11, breakPart: 'back' },
++    // 四攻射程判定（D = g + M + P ≤ ranges[action]）。
++    // 默认 false = 保持现行可复现口径；true = 对齐设计文档 §12.3（见研究报告候选 G）。
++    rangeGate: false
+   },
+ 
+   // 威胁感知：四攻只产生威胁源，恐惧按可达部位 T × ΣS × C × G 汇总
+@@ -98,7 +101,12 @@ module.exports = {
+     rollback: {
+       ratio: 0.3,
+       windowBeats: 1
+-    }
++    },
++
++    // 移动事件（上前/压线/自爆）的对方侧威胁是否忽略部位射程门控。
++    // false = 现行口径（受 ranges.advance/pressure/selfDestruct 门控）；
++    // true  = 「逼近感」全部位可达，回到设计值 5.2 / 7.7 / 15.1。
++    movementIgnoreRange: false
+   },
+ 
+   // 可用带
+@@ -115,13 +123,18 @@ module.exports = {
+     advanceSelfHighFear: 20,   // 压线发起方
+     advanceOppLowFear: 5,      // 被压方
+     finalAdvanceSelfFear: 5,   // 从贴线最后撞进去的小成本
+-    retreatFearSteps: [3, 4, 5] // 连续后撤加价
++    retreatFearSteps: [3, 4, 5], // 连续后撤加价
++    // 退让保护（默认关）：被接近方后撤时，接近威胁按比例衰减并付退让成本
++    retreatMitigation: 0,
++    retreatDodgeFactor: 0
+   },
+ 
+   // 单向四环相克：脸压背、背压眼、眼压吼、吼压脸
+   counter: {
+     multiplier: 1.5,
+     guardedMultiplier: 1.0,
++    // 被守部位是否仍允许相克打断（false = 现行口径：守势取消相克及其独特效果）
++    stopEvenGuarded: false,
+     map: { face: 'spine', spine: 'gaze', gaze: 'roar', roar: 'face' },
+     targetPart: { face: 'back', spine: 'eye', gaze: 'throat', roar: 'face' }
+   },
+@@ -153,7 +166,11 @@ module.exports = {
+   stalemate: {
+     fearPerTrigger: 5,
+     triggerBeats: 2,
+-    shrinkTriggerBeats: 4
++    shrinkTriggerBeats: 4,
++    // 拖延判定只看「无人上前」（默认只看「不打也不上前」）
++    triggerOnNoAdvance: false,
++    // 舞台收缩真正把双方各向中间推 1 格（默认只扣后退余量）
++    shrinkClosesGap: false
+   },
+ 
+   // 吴被眼压吼后的下一拍输出
+@@ -205,6 +222,10 @@ module.exports = {
+     gamesPerMatchup: 300,
+     fixedScriptGames: 50,
+     seed: 20261210,
+-    outDir: 'out'
++    outDir: 'out',
++    // 信息结构消融：true 时 observation 额外暴露对方精确恐惧（仅研究用，默认关）
++    exposeExactFear: false,
++    // 测量口径：true 时双方各用独立随机流，消除共用流造成的座位偏置（默认关）
++    splitRng: false
+   }
+ };
+diff --git a/sim/lib/bot.js b/sim/lib/bot.js
+index 6002560..184de23 100644
+--- a/sim/lib/bot.js
++++ b/sim/lib/bot.js
+@@ -17,15 +17,18 @@ const SCRIPT_NAMES = [
+   'turtle'
+ ];
+ 
+-function estimateOppFear(tierIndex) {
+-  return Math.min(100, tierIndex * 25);
++function estimateOppFear(obs) {
++  // 信息结构消融实验：仅在 cfg.sim.exposeExactFear=true 时使用精确值；
++  // 默认仍只按外泄档位（25 点一档）估计。
++  if (obs.oppFearExact !== undefined) return obs.oppFearExact;
++  return Math.min(100, obs.oppTierIndex * 25);
+ }
+ 
+ function scoreAction(action, obs, p) {
+   const g = obs.g;
+   const tier = obs.oppTierIndex;
+   const myFear = obs.myFear;
+-  const estimateOpp = estimateOppFear(tier);
++  const estimateOpp = estimateOppFear(obs);
+   const losing = myFear - estimateOpp > 12;
+   const urgency = Math.max(0, obs.beat - 7) * 0.4;
+ 
+@@ -61,6 +64,8 @@ function scoreAction(action, obs, p) {
+       let s = 2.2 + (g === 2 ? 0.9 : 0.2) - p.riskAversion * 0.5 + urgency * 0.5;
+       if (obs.oppLast === 'spine') s += 3.2;
+       if (myFear >= 75) s -= 0.6;
++      // nearSpine：研究用开关，纠正「近带偏好贴脸(7) 而不是棘背(11)」的启发式偏差
++      if (p.nearSpine && g === 2) s -= 1.8;
+       return s;
+     }
+     case 'roar': {
+@@ -81,6 +86,7 @@ function scoreAction(action, obs, p) {
+     case 'spine': {
+       let s = 1.4 + (g <= 3 ? 0.5 : 0);
+       if (obs.oppLast === 'gaze') s += 2.4;
++      if (p.nearSpine && g === 2) s += 1.8;
+       return s;
+     }
+     default:
+diff --git a/sim/lib/engine.js b/sim/lib/engine.js
+index 6972113..ce1fdb2 100644
+--- a/sim/lib/engine.js
++++ b/sim/lib/engine.js
+@@ -72,6 +72,8 @@ function observation(state, me, opp) {
+     myFear: me.fear,
+     oppTier: rules.leakTier(opp.fear),
+     oppTierIndex: rules.leakIndex(opp.fear),
++    // 信息结构消融实验专用：默认不暴露，仅在 cfg.sim.exposeExactFear 时给出精确值。
++    oppFearExact: state.cfg.sim && state.cfg.sim.exposeExactFear ? opp.fear : undefined,
+     myRetreat: me.retreat,
+     oppRetreat: opp.retreat,
+     myPosture: me.posture,
+@@ -133,8 +135,16 @@ function checkBothFled(state) {
+   return true;
+ }
+ 
+-function addFear(state, player, amount) {
++function addFear(state, player, amount, source) {
+   player.fear = rules.clampFear(player.fear + amount);
++  if (state.breakdown && amount) {
++    const key = player === state.players.A ? 'A' : 'B';
++    state.breakdown[key][source || 'other'] = (state.breakdown[key][source || 'other'] || 0) + amount;
++  }
++}
++
++function emptyBreakdown() {
++  return { attack: {}, moveThreat: 0, moveSelf: 0, retreat: 0, stalemate: 0, gum: 0, total: 0 };
+ }
+ 
+ function reduceFear(state, player, amount) {
+@@ -148,6 +158,11 @@ function playGame(opts) {
+   const policies = { A: opts.policyA, B: opts.policyB };
+   const startGap = opts.startGap;
+   const rng = createRng(opts.seed);
++  // 测量口径：默认双方共用一条随机流（保持原基线可复现）；
++  // cfg.sim.splitRng=true 时两侧各用独立流，消除「先手抽取」带来的座位偏置。
++  const splitRng = !!(cfg.sim && cfg.sim.splitRng);
++  const rngA = splitRng ? createRng(opts.seed) : rng;
++  const rngB = splitRng ? createRng((opts.seed ^ 0x9e3779b9) >>> 0) : rng;
+ 
+   const state = {
+     cfg,
+@@ -171,6 +186,11 @@ function playGame(opts) {
+       byStyle: {}
+     },
+     rollback: { count: 0, amount: 0 },
++    breakdown: opts.breakdown ? { A: emptyBreakdown(), B: emptyBreakdown() } : null,
++    firstAdvancer: null,
++    firstAdvanceBeat: null,
++    fearAfterBeat8: null,
++    bandBeats: {},
+     lastBeat: null,
+     trace: opts.trace ? [] : null
+   };
+@@ -185,8 +205,8 @@ function playGame(opts) {
+     const preFearB = B.fear;
+     const obsA = observation(state, A, B);
+     const obsB = observation(state, B, A);
+-    const decA = sanitizeDecision(policies.A.decide(obsA, rng), A, bandBefore, beat);
+-    const decB = sanitizeDecision(policies.B.decide(obsB, rng), B, bandBefore, beat);
++    const decA = sanitizeDecision(policies.A.decide(obsA, rngA), A, bandBefore, beat);
++    const decB = sanitizeDecision(policies.B.decide(obsB, rngB), B, bandBefore, beat);
+ 
+     state.actionCounts[decA.action] = (state.actionCounts[decA.action] || 0) + 1;
+     state.actionCounts[decB.action] = (state.actionCounts[decB.action] || 0) + 1;
+@@ -199,6 +219,14 @@ function playGame(opts) {
+       A: { action: decA.action },
+       B: { action: decB.action }
+     };
++    if (!state.firstAdvancer) {
++      const advA = decA.action === 'advance';
++      const advB = decB.action === 'advance';
++      if (advA && !advB) state.firstAdvancer = 'A';
++      else if (advB && !advA) state.firstAdvancer = 'B';
++      else if (advA && advB) state.firstAdvancer = 'both';
++      if (state.firstAdvancer) state.firstAdvanceBeat = beat;
++    }
+ 
+     // 0) 亮招后立刻判眼神交汇
+     const eyeBoth =
+@@ -218,13 +246,17 @@ function playGame(opts) {
+     let immuneA = false;
+     let immuneB = false;
+     if (decA.gum && beat >= A.gumReadyBeat) {
++      const beforeGumA = A.fear;
+       A.fear = rules.healFear(A.fear, cfg.gum.heal);
++      if (state.breakdown) state.breakdown.A.gum -= beforeGumA - A.fear;
+       A.gumReadyBeat = beat + cfg.gum.cooldownBeats;
+       immuneA = true;
+       state.gumCount++;
+     }
+     if (decB.gum && beat >= B.gumReadyBeat) {
++      const beforeGumB = B.fear;
+       B.fear = rules.healFear(B.fear, cfg.gum.heal);
++      if (state.breakdown) state.breakdown.B.gum -= beforeGumB - B.fear;
+       B.gumReadyBeat = beat + cfg.gum.cooldownBeats;
+       immuneB = true;
+       state.gumCount++;
+@@ -242,7 +274,7 @@ function playGame(opts) {
+       dA = -sign;
+       retreatedA = true;
+       const step = Math.min(A.retreatStreak, cfg.move.retreatFearSteps.length - 1);
+-      addFear(state, A, cfg.move.retreatFearSteps[step]);
++      addFear(state, A, cfg.move.retreatFearSteps[step], 'retreat');
+       A.retreat -= 1;
+       A.retreatStreak += 1;
+     } else if (decA.action !== 'retreat') {
+@@ -252,7 +284,7 @@ function playGame(opts) {
+       dB = sign;
+       retreatedB = true;
+       const step = Math.min(B.retreatStreak, cfg.move.retreatFearSteps.length - 1);
+-      addFear(state, B, cfg.move.retreatFearSteps[step]);
++      addFear(state, B, cfg.move.retreatFearSteps[step], 'retreat');
+       B.retreat -= 1;
+       B.retreatStreak += 1;
+     } else if (decB.action !== 'retreat') {
+@@ -278,27 +310,37 @@ function playGame(opts) {
+     };
+     const depthA = depthOf(decA, gBefore, bandAfter);
+     const depthB = depthOf(decB, gBefore, bandAfter);
++    // 退让保护：被接近的一方若本拍后撤，接近威胁按 retreatMitigation 衰减，
++    // 同时按 raw × retreatDodgeFactor 付退让成本，使「后撤化解」不再近乎免费。
++    const retreatMitigation = Math.max(0, Math.min(1, (cfg.move && cfg.move.retreatMitigation) || 0));
++    const retreatDodgeFactor = Math.max(0, (cfg.move && cfg.move.retreatDodgeFactor) || 0);
++    const deliver = (attacker, defender, event, threatRaw, targetRetreated) => {
++      let toDefender = threatRaw;
++      if (retreatMitigation > 0 && targetRetreated) toDefender = threatRaw * (1 - retreatMitigation);
++      addFear(state, defender, toDefender, 'moveThreat');
++      if (retreatDodgeFactor > 0 && targetRetreated) {
++        addFear(state, defender, threatRaw * retreatDodgeFactor, 'dodge');
++      }
++      attacker.lastAdvanceOppThreat = threatRaw;
++      attacker.advanceOppThreatTotal += threatRaw;
++    };
+     if (depthA) {
+-      addFear(state, A, threat.selfCost(depthA));
++      addFear(state, A, threat.selfCost(depthA), 'moveSelf');
+       const oppThreatA = threat.opponentThreat(depthA, {
+         guardParts: decB.guard,
+         posture: postureB,
+         g: gAfter
+       });
+-      addFear(state, B, oppThreatA);
+-      A.lastAdvanceOppThreat = oppThreatA;
+-      A.advanceOppThreatTotal += oppThreatA;
++      deliver(A, B, depthA, oppThreatA, retreatedB);
+     }
+     if (depthB) {
+-      addFear(state, B, threat.selfCost(depthB));
++      addFear(state, B, threat.selfCost(depthB), 'moveSelf');
+       const oppThreatB = threat.opponentThreat(depthB, {
+         guardParts: decA.guard,
+         posture: postureA,
+         g: gAfter
+       });
+-      addFear(state, A, oppThreatB);
+-      B.lastAdvanceOppThreat = oppThreatB;
+-      B.advanceOppThreatTotal += oppThreatB;
++      deliver(B, A, depthB, oppThreatB, retreatedA);
+     }
+ 
+     // 退让回撤：后撤方只回退自己上一拍给对方的威胁增量，自费不回撤。
+@@ -393,17 +435,19 @@ function playGame(opts) {
+ 
+     // 相克命中优先于被克动作兑现：对方本拍动作正好克制我本拍动作，
+     // 且该相克命中未被守住时，我本拍动作被打断，不再产生恐惧与效果。
++    const stopGuardA = !resB.guarded || (cfg.counter && cfg.counter.stopEvenGuarded);
++    const stopGuardB = !resA.guarded || (cfg.counter && cfg.counter.stopEvenGuarded);
+     const stoppedA =
+       resB.valid &&
+       !resB.immune &&
+-      !resB.guarded &&
++      stopGuardA &&
+       resB.counter &&
+       rules.isAttack(decA.action) &&
+       rules.counterOf(decB.action) === decA.action;
+     const stoppedB =
+       resA.valid &&
+       !resA.immune &&
+-      !resA.guarded &&
++      stopGuardB &&
+       resA.counter &&
+       rules.isAttack(decB.action) &&
+       rules.counterOf(decA.action) === decB.action;
+@@ -414,8 +458,8 @@ function playGame(opts) {
+       resB = { ...resB, fear: 0, cancelledByCounter: true, markThroat: false, noFaceNext: false, roarDebuffNext: false, comboStart: false, comboBreak: false };
+     }
+ 
+-    addFear(state, A, resB.fear);
+-    addFear(state, B, resA.fear);
++    addFear(state, A, resB.fear, 'attack:' + resB.action);
++    addFear(state, B, resA.fear, 'attack:' + resA.action);
+     if (checkBothFled(state)) break;
+ 
+     // 5) 打断：正在上前的一方被未守住的弱点/相克命中，或已满恐惧
+@@ -504,22 +548,35 @@ function playGame(opts) {
+       }
+     }
+ 
++    const bandNow = rules.bandOf(rules.gapOf(A.pos, B.pos));
++    state.bandBeats[bandNow] = (state.bandBeats[bandNow] || 0) + 1;
++    if (beat === 7) state.fearAfterBeat8 = { A: A.fear, B: B.fear };
++
+     // 9) 僵持
+     const noAttack = !rules.isAttack(decA.action) && !rules.isAttack(decB.action);
+     const noAdvance = decA.action !== 'advance' && decB.action !== 'advance';
+-    if (noAttack && noAdvance) {
++    // 拖延判定：默认要求「既不打也不上前」；triggerOnNoAdvance=true 时只看「无人上前」，
++    // 用于验证「远带对射不算僵持」造成的拖局。
++    const stall = noAdvance && (cfg.stalemate.triggerOnNoAdvance ? true : noAttack);
++    if (stall) {
+       state.stalemateCount += 1;
+       if (state.stalemateCount === cfg.stalemate.triggerBeats) {
+-        addFear(state, A, cfg.stalemate.fearPerTrigger);
+-        addFear(state, B, cfg.stalemate.fearPerTrigger);
++        addFear(state, A, cfg.stalemate.fearPerTrigger, 'stalemate');
++        addFear(state, B, cfg.stalemate.fearPerTrigger, 'stalemate');
+       }
+       if (state.stalemateCount >= cfg.stalemate.shrinkTriggerBeats) {
+-        if (A.retreat > 0 && B.retreat > 0) {
++        const gapNow = rules.gapOf(A.pos, B.pos);
++        if (cfg.stalemate.shrinkClosesGap && gapNow >= 3) {
++          // 舞台收缩真正合拢距离：双方各向中间挪 1 格，至少保留 g=1
++          const dir = B.pos > A.pos ? 1 : -1;
++          A.pos += dir;
++          B.pos -= dir;
++        } else if (A.retreat > 0 && B.retreat > 0) {
+           A.retreat -= 1;
+           B.retreat -= 1;
+         } else {
+-          addFear(state, A, cfg.stalemate.fearPerTrigger);
+-          addFear(state, B, cfg.stalemate.fearPerTrigger);
++          addFear(state, A, cfg.stalemate.fearPerTrigger, 'stalemate');
++          addFear(state, B, cfg.stalemate.fearPerTrigger, 'stalemate');
+         }
+         state.stalemateCount = 0;
+       }
+@@ -565,6 +622,11 @@ function playGame(opts) {
+     gumCount: state.gumCount,
+     gamble: state.gamble,
+     rollback: state.rollback,
++    breakdown: state.breakdown,
++    firstAdvancer: state.firstAdvancer,
++    firstAdvanceBeat: state.firstAdvanceBeat === undefined ? null : state.firstAdvanceBeat,
++    fearAfterBeat8: state.fearAfterBeat8,
++    bandBeats: state.bandBeats,
+     lastBeat: state.lastBeat,
+     trace: state.trace
+   };
+diff --git a/sim/lib/rules.js b/sim/lib/rules.js
+index c8b9ed3..d45e1cb 100644
+--- a/sim/lib/rules.js
++++ b/sim/lib/rules.js
+@@ -190,7 +190,9 @@ function resolveAttack(opts) {
+     counter,
+     guardParts,
+     defenderPosture: opts.defenderPosture || 'forward',
+-    gap: opts.gap,
++    // 部位距离 D = g + M + P 要真的传进威胁层：此前误传 gap，威胁层读 opts.g，
++    // 导致四攻的射程/可达判定被静默跳过（设计文档 §12.3）。attacks.rangeGate=false 可复现旧行为。
++    g: config.attacks.rangeGate === false ? undefined : opts.gap,
+     postMultiplier: comboMult * markMult * roarMult
+   });
+   if (!tr.valid) return out;
+diff --git a/sim/lib/threat.js b/sim/lib/threat.js
+index 5378328..c555202 100644
+--- a/sim/lib/threat.js
++++ b/sim/lib/threat.js
+@@ -18,6 +18,9 @@ function TOf(action, band) {
+   if (action === 'roar' && band === 'near') {
+     t *= config.attacks.roar.nearBandMultiplier;
+   }
++  if (action === 'roar' && band === 'line' && config.attacks.roar.lineBandMultiplier !== undefined) {
++    t *= config.attacks.roar.lineBandMultiplier;
++  }
+   return t;
+ }
+ 
+@@ -90,14 +93,19 @@ function selfCost(event) {
+ }
+ 
+ // 对方侧威胁：T_event × ΣS × G（移动事件无相克 C）。
++// 移动事件（上前/压线/自爆）默认与攻击一样受部位射程门控。
++// threat.movementIgnoreRange=true 时改为「逼近感」不受单部位射程门控，
++// 用于验证设计值「上前对方 +5.2 / 压线 +7.7 / 自爆 +15.1」是否被射程门控吃掉。
+ function opponentThreat(event, opts) {
++  const isMovement = event === 'advance' || event === 'pressure' || event === 'selfDestruct';
++  const ignoreRange = isMovement && config.threat.movementIgnoreRange;
+   return (
+     TOf(event) *
+     sumS(event, {
+       counter: false,
+       guardParts: (opts && opts.guardParts) || [],
+       posture: (opts && opts.posture) || 'forward',
+-      g: opts && opts.g
++      g: ignoreRange ? undefined : opts && opts.g
+     })
+   );
+ }

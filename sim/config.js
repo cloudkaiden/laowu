@@ -22,9 +22,12 @@ module.exports = {
   // 四攻
   attacks: {
     face: { baseFear: 14, breakPart: 'face' },
-    roar: { baseFear: 8, nearBandMultiplier: 0.5, breakPart: 'throat' },
+    roar: { baseFear: 8, nearBandMultiplier: 0.5, lineBandMultiplier: 0.5, breakPart: 'throat' },
     gaze: { baseFear: 4, breakPart: 'eye', markPart: 'throat', markBeats: 2 },
-    spine: { baseFear: 11, breakPart: 'back' }
+    spine: { baseFear: 11, breakPart: 'back' },
+    // 四攻射程判定（D = g + M + P ≤ ranges[action]）。
+    // 默认 false = 保持现行可复现口径；true = 对齐设计文档 §12.3（见研究报告候选 G）。
+    rangeGate: false
   },
 
   // 威胁感知：四攻只产生威胁源，恐惧按可达部位 T × ΣS × C × G 汇总
@@ -98,7 +101,12 @@ module.exports = {
     rollback: {
       ratio: 0.3,
       windowBeats: 1
-    }
+    },
+
+    // 移动事件（上前/压线/自爆）的对方侧威胁是否忽略部位射程门控。
+    // false = 现行口径（受 ranges.advance/pressure/selfDestruct 门控）；
+    // true  = 「逼近感」全部位可达，回到设计值 5.2 / 7.7 / 15.1。
+    movementIgnoreRange: false
   },
 
   // 可用带
@@ -115,13 +123,18 @@ module.exports = {
     advanceSelfHighFear: 20,   // 压线发起方
     advanceOppLowFear: 5,      // 被压方
     finalAdvanceSelfFear: 5,   // 从贴线最后撞进去的小成本
-    retreatFearSteps: [3, 4, 5] // 连续后撤加价
+    retreatFearSteps: [3, 4, 5], // 连续后撤加价
+    // 退让保护（默认关）：被接近方后撤时，接近威胁按比例衰减并付退让成本
+    retreatMitigation: 0,
+    retreatDodgeFactor: 0
   },
 
   // 单向四环相克：脸压背、背压眼、眼压吼、吼压脸
   counter: {
     multiplier: 1.5,
     guardedMultiplier: 1.0,
+    // 被守部位是否仍允许相克打断（false = 现行口径：守势取消相克及其独特效果）
+    stopEvenGuarded: false,
     map: { face: 'spine', spine: 'gaze', gaze: 'roar', roar: 'face' },
     targetPart: { face: 'back', spine: 'eye', gaze: 'throat', roar: 'face' }
   },
@@ -153,7 +166,11 @@ module.exports = {
   stalemate: {
     fearPerTrigger: 5,
     triggerBeats: 2,
-    shrinkTriggerBeats: 4
+    shrinkTriggerBeats: 4,
+    // 拖延判定只看「无人上前」（默认只看「不打也不上前」）
+    triggerOnNoAdvance: false,
+    // 舞台收缩真正把双方各向中间推 1 格（默认只扣后退余量）
+    shrinkClosesGap: false
   },
 
   // 吴被眼压吼后的下一拍输出
@@ -205,6 +222,10 @@ module.exports = {
     gamesPerMatchup: 300,
     fixedScriptGames: 50,
     seed: 20261210,
-    outDir: 'out'
+    outDir: 'out',
+    // 信息结构消融：true 时 observation 额外暴露对方精确恐惧（仅研究用，默认关）
+    exposeExactFear: false,
+    // 测量口径：true 时双方各用独立随机流，消除共用流造成的座位偏置（默认关）
+    splitRng: false
   }
 };

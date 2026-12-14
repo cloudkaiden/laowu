@@ -190,7 +190,9 @@ function resolveAttack(opts) {
     counter,
     guardParts,
     defenderPosture: opts.defenderPosture || 'forward',
-    gap: opts.gap,
+    // 部位距离 D = g + M + P 要真的传进威胁层：此前误传 gap，威胁层读 opts.g，
+    // 导致四攻的射程/可达判定被静默跳过（设计文档 §12.3）。attacks.rangeGate=false 可复现旧行为。
+    g: config.attacks.rangeGate === false ? undefined : opts.gap,
     postMultiplier: comboMult * markMult * roarMult
   });
   if (!tr.valid) return out;

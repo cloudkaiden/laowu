@@ -1,0 +1,3798 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-14T06:23:24.576Z",
+    "tool": "wu-yiba-sim",
+    "version": "v0.1",
+    "seed": 20261214,
+    "gamesPerMatchup": 300,
+    "fixedScriptGames": 50,
+    "maxBeats": 18,
+    "feasibleGaps": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "styleLabels": {
+      "aggressive": "激进",
+      "conservative": "保守",
+      "bluff": "诈唬"
+    },
+    "scriptLabels": {
+      "always_advance": "全压线",
+      "always_retreat": "全后撤",
+      "only_roar": "只吴",
+      "only_gaze": "只眼神",
+      "only_spine": "只棘背",
+      "only_face": "只贴脸",
+      "face_loop": "贴脸-压线循环",
+      "turtle": "龟缩到超时"
+    },
+    "notes": [
+      "启发式 bot，非 CFR；只用于跑通流程与输出结构。",
+      "对方恐惧在 bot 观测中只暴露外泄档位，不含精确值。",
+      "超时按恐惧值高者判负；双输（接触/眼神/同拍满恐惧）不产生胜者。",
+      "眼神标记固定为喉；护背与成长专精未实现。",
+      "固定打法最优反制胜率 = 三类 bot × 两个座位中的最高反制方胜率。",
+      "胜率分母包含双输与超时，因此矩阵每行不会加总为 100%。"
+    ]
+  },
+  "config": {
+    "board": {
+      "min": -2,
+      "max": 6,
+      "startGapCandidates": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "retreatAllowance": 2
+    },
+    "fear": {
+      "start": 0,
+      "max": 100,
+      "leakThresholds": [
+        25,
+        50,
+        75,
+        100
+      ],
+      "singleHitCap": 25
+    },
+    "attacks": {
+      "face": {
+        "baseFear": 14,
+        "breakPart": "face"
+      },
+      "roar": {
+        "baseFear": 8,
+        "nearBandMultiplier": 0.5,
+        "breakPart": "throat"
+      },
+      "gaze": {
+        "baseFear": 4,
+        "breakPart": "eye",
+        "markPart": "throat",
+        "markBeats": 2
+      },
+      "spine": {
+        "baseFear": 11,
+        "breakPart": "back"
+      }
+    },
+    "threat": {
+      "sources": {
+        "face": "close",
+        "spine": "rear",
+        "gaze": "gaze",
+        "roar": "roar",
+        "advance": "close",
+        "pressure": "close",
+        "selfDestruct": "close",
+        "bodyPress": "bodyPress"
+      },
+      "T": {
+        "close": 3.25,
+        "rear": 3.9,
+        "gaze": 1.15,
+        "roar": 2.1,
+        "advance": 1.2,
+        "pressure": 1.8,
+        "selfDestruct": 3.5,
+        "bodyPress": 2
+      },
+      "S": {
+        "face": {
+          "close": 1.2,
+          "rear": 0.2,
+          "gaze": 0.8,
+          "roar": 0.4,
+          "bodyPress": 0.8
+        },
+        "eye": {
+          "close": 0.8,
+          "rear": 0.1,
+          "gaze": 1.5,
+          "roar": 0.6,
+          "bodyPress": 0.3
+        },
+        "mouth": {
+          "close": 0.8,
+          "rear": 0.2,
+          "gaze": 0.3,
+          "roar": 0.9,
+          "bodyPress": 0.4
+        },
+        "throat": {
+          "close": 0.6,
+          "rear": 0.3,
+          "gaze": 0.7,
+          "roar": 1.4,
+          "bodyPress": 0.7
+        },
+        "back": {
+          "close": 0.2,
+          "rear": 1.4,
+          "gaze": 0.1,
+          "roar": 0.3,
+          "bodyPress": 0.9
+        },
+        "belly": {
+          "close": 0.7,
+          "rear": 0.6,
+          "gaze": 0.1,
+          "roar": 0.2,
+          "bodyPress": 1.3
+        }
+      },
+      "selfCost": {
+        "advance": {
+          "B": 3,
+          "A": 1
+        },
+        "retreat": {
+          "B": 3,
+          "A": 1
+        },
+        "pressure": {
+          "B": 7,
+          "A": 2.5
+        },
+        "selfDestruct": {
+          "B": 7,
+          "A": 3
+        },
+        "bodyPress": {
+          "B": 4,
+          "A": 1.5
+        }
+      },
+      "ranges": {
+        "face": 2.2,
+        "spine": 3.5,
+        "gaze": 4.2,
+        "roar": 4,
+        "advance": 2.2,
+        "pressure": 2.2,
+        "selfDestruct": 2.2,
+        "bodyPress": 2.2
+      },
+      "M": {
+        "close": {
+          "face": 0,
+          "eye": 0.5,
+          "mouth": 0.2,
+          "throat": 0.5,
+          "back": 0,
+          "belly": 0.6
+        },
+        "rear": {
+          "face": 0.4,
+          "eye": 0,
+          "mouth": 0.5,
+          "throat": 0.4,
+          "back": 0,
+          "belly": 0.3
+        },
+        "gaze": {
+          "face": 0.5,
+          "eye": 0,
+          "mouth": 0.4,
+          "throat": 0,
+          "back": 1,
+          "belly": 0.7
+        },
+        "roar": {
+          "face": 0,
+          "eye": 0.4,
+          "mouth": 0.2,
+          "throat": 0,
+          "back": 1,
+          "belly": 0.8
+        },
+        "bodyPress": {
+          "face": 0,
+          "eye": 0.5,
+          "mouth": 0.2,
+          "throat": 0.5,
+          "back": 0,
+          "belly": 0.6
+        }
+      },
+      "P": {
+        "forward": {
+          "face": 0,
+          "eye": 0,
+          "mouth": 0,
+          "throat": 0,
+          "back": 0,
+          "belly": 0
+        },
+        "side": {
+          "face": 0.2,
+          "eye": 0.2,
+          "mouth": 0.2,
+          "throat": 0.2,
+          "back": -0.3,
+          "belly": 0.4
+        },
+        "back": {
+          "face": 0.8,
+          "eye": 0.8,
+          "mouth": 0.8,
+          "throat": 0.5,
+          "back": -0.3,
+          "belly": 0.2
+        }
+      },
+      "occlusion": {
+        "forward": {
+          "half": [
+            "throat",
+            "back"
+          ],
+          "full": []
+        },
+        "side": {
+          "half": [
+            "mouth",
+            "belly"
+          ],
+          "full": []
+        },
+        "back": {
+          "half": [
+            "belly"
+          ],
+          "full": [
+            "face",
+            "eye",
+            "mouth",
+            "throat"
+          ]
+        }
+      },
+      "rollback": {
+        "ratio": 0.3,
+        "windowBeats": 1
+      }
+    },
+    "bands": {
+      "far": [
+        "roar",
+        "gaze"
+      ],
+      "mid": [
+        "roar",
+        "gaze",
+        "spine"
+      ],
+      "near": [
+        "face",
+        "roar",
+        "gaze",
+        "spine"
+      ],
+      "line": [
+        "face",
+        "spine"
+      ],
+      "contact": []
+    },
+    "move": {
+      "advanceSelfHighFear": 20,
+      "advanceOppLowFear": 5,
+      "finalAdvanceSelfFear": 5,
+      "retreatFearSteps": [
+        3,
+        4,
+        5
+      ]
+    },
+    "counter": {
+      "multiplier": 1.5,
+      "guardedMultiplier": 1,
+      "map": {
+        "face": "spine",
+        "spine": "gaze",
+        "gaze": "roar",
+        "roar": "face"
+      },
+      "targetPart": {
+        "face": "back",
+        "spine": "eye",
+        "gaze": "throat",
+        "roar": "face"
+      }
+    },
+    "guard": {
+      "points": 2,
+      "parts": [
+        "face",
+        "back",
+        "eye",
+        "throat"
+      ],
+      "damageMultiplier": 0.5
+    },
+    "mark": {
+      "damageMultiplier": 1.5
+    },
+    "combo": {
+      "seg2Multiplier": 1.2,
+      "seg3Multiplier": 1.5,
+      "throatMarkMultiplier": 1.25,
+      "windowBeats": 2,
+      "chainBeats": 4,
+      "multiplierCap": 2
+    },
+    "gum": {
+      "heal": 18,
+      "cooldownBeats": 10,
+      "immunityHits": 1
+    },
+    "stalemate": {
+      "fearPerTrigger": 5,
+      "triggerBeats": 2,
+      "shrinkTriggerBeats": 4
+    },
+    "roarDebuff": {
+      "multiplier": 0.5,
+      "beats": 1
+    },
+    "rules": {
+      "maxBeats": 18,
+      "hardTimeoutSeconds": 90,
+      "timeoutRule": "higher_fear_loses"
+    },
+    "bots": {
+      "aggressive": {
+        "riskAversion": 0.2,
+        "aggression": 0.8,
+        "bluffRate": 0.1,
+        "patience": 2,
+        "fearTolerance": 80,
+        "mixTemperature": 0.2,
+        "gumFear": 88,
+        "eyeTargetChance": 0.03
+      },
+      "conservative": {
+        "riskAversion": 0.8,
+        "aggression": 0.3,
+        "bluffRate": 0.05,
+        "patience": 6,
+        "fearTolerance": 45,
+        "mixTemperature": 0.1,
+        "gumFear": 58,
+        "eyeTargetChance": 0
+      },
+      "bluff": {
+        "riskAversion": 0.45,
+        "aggression": 0.6,
+        "bluffRate": 0.35,
+        "patience": 3,
+        "fearTolerance": 65,
+        "mixTemperature": 0.6,
+        "gumFear": 75,
+        "eyeTargetChance": 0.08
+      }
+    },
+    "sim": {
+      "gamesPerMatchup": 300,
+      "fixedScriptGames": 50,
+      "seed": 20261210,
+      "outDir": "out"
+    }
+  },
+  "results": [
+    {
+      "startGap": 1,
+      "summary": {
+        "games": 2700,
+        "outcomes": {
+          "single": {
+            "count": 1892,
+            "share": 0.7007407407407408
+          },
+          "double": {
+            "count": 716,
+            "share": 0.2651851851851852
+          },
+          "timeout": {
+            "count": 92,
+            "share": 0.034074074074074076
+          },
+          "details": {
+            "double_contact": 413,
+            "A_win": 943,
+            "B_win": 949,
+            "double_fear": 303,
+            "timeout_B_win": 44,
+            "timeout_A_win": 48
+          }
+        },
+        "avgBeats": 12.221111111111112,
+        "medianBeats": 13,
+        "actionFrequency": {
+          "face": {
+            "count": 21456,
+            "share": 0.32512046549686335
+          },
+          "roar": {
+            "count": 16041,
+            "share": 0.2430675515955996
+          },
+          "gaze": {
+            "count": 6890,
+            "share": 0.10440343061490438
+          },
+          "spine": {
+            "count": 6922,
+            "share": 0.10488832318089523
+          },
+          "advance": {
+            "count": 5916,
+            "share": 0.08964451313755796
+          },
+          "retreat": {
+            "count": 6944,
+            "share": 0.10522168682001394
+          },
+          "stand": {
+            "count": 1825,
+            "share": 0.02765402915416553
+          }
+        },
+        "gumPerGame": 1.4670370370370371
+      },
+      "styleMatrix": {
+        "aggressive": {
+          "aggressive": 0.30666666666666664,
+          "conservative": 0.49833333333333335,
+          "bluff": 0.45166666666666666
+        },
+        "conservative": {
+          "aggressive": 0.355,
+          "conservative": 0.42,
+          "bluff": 0.7016666666666667
+        },
+        "bluff": {
+          "aggressive": 0.14833333333333334,
+          "conservative": 0.155,
+          "bluff": 0.27
+        }
+      },
+      "matchups": [
+        {
+          "styleA": "aggressive",
+          "styleB": "aggressive",
+          "games": 300,
+          "winsA": 88,
+          "winsB": 96,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 0,
+          "double": 116,
+          "timeout": 0,
+          "avgBeats": 10.126666666666667
+        },
+        {
+          "styleA": "aggressive",
+          "styleB": "conservative",
+          "games": 300,
+          "winsA": 144,
+          "winsB": 109,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 1,
+          "double": 46,
+          "timeout": 1,
+          "avgBeats": 12.993333333333334
+        },
+        {
+          "styleA": "aggressive",
+          "styleB": "bluff",
+          "games": 300,
+          "winsA": 145,
+          "winsB": 42,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 0,
+          "double": 113,
+          "timeout": 0,
+          "avgBeats": 9.71
+        },
+        {
+          "styleA": "conservative",
+          "styleB": "aggressive",
+          "games": 300,
+          "winsA": 103,
+          "winsB": 155,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 0,
+          "double": 42,
+          "timeout": 0,
+          "avgBeats": 12.95
+        },
+        {
+          "styleA": "conservative",
+          "styleB": "conservative",
+          "games": 300,
+          "winsA": 94,
+          "winsB": 89,
+          "timeoutWinsA": 34,
+          "timeoutWinsB": 35,
+          "double": 48,
+          "timeout": 69,
+          "avgBeats": 16.993333333333332
+        },
+        {
+          "styleA": "conservative",
+          "styleB": "bluff",
+          "games": 300,
+          "winsA": 201,
+          "winsB": 39,
+          "timeoutWinsA": 8,
+          "timeoutWinsB": 1,
+          "double": 51,
+          "timeout": 9,
+          "avgBeats": 14.12
+        },
+        {
+          "styleA": "bluff",
+          "styleB": "aggressive",
+          "games": 300,
+          "winsA": 47,
+          "winsB": 126,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 0,
+          "double": 127,
+          "timeout": 0,
+          "avgBeats": 9.313333333333333
+        },
+        {
+          "styleA": "bluff",
+          "styleB": "conservative",
+          "games": 300,
+          "winsA": 47,
+          "winsB": 206,
+          "timeoutWinsA": 6,
+          "timeoutWinsB": 6,
+          "double": 35,
+          "timeout": 12,
+          "avgBeats": 13.893333333333333
+        },
+        {
+          "styleA": "bluff",
+          "styleB": "bluff",
+          "games": 300,
+          "winsA": 74,
+          "winsB": 87,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 1,
+          "double": 138,
+          "timeout": 1,
+          "avgBeats": 9.89
+        }
+      ],
+      "fixedCounter": [
+        {
+          "script": "always_advance",
+          "bestCounter": {
+            "style": "aggressive",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 0,
+            "scriptWins": 0,
+            "winRate": 0,
+            "double": 50,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 0,
+              "winRate": 0,
+              "double": 50,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 0,
+              "winRate": 0,
+              "double": 50,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 0,
+              "winRate": 0,
+              "double": 50,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 0,
+              "winRate": 0,
+              "double": 50,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 0,
+              "winRate": 0,
+              "double": 50,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 0,
+              "winRate": 0,
+              "double": 50,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "always_retreat",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "B",
+            "games": 50,
+            "counterWins": 50,
+            "scriptWins": 0,
+            "winRate": 1,
+            "double": 0,
+            "timeout": 16,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 16,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 0,
+              "winRate": 0.98,
+              "double": 1,
+              "timeout": 21,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 47,
+              "scriptWins": 0,
+              "winRate": 0.94,
+              "double": 3,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 46,
+              "scriptWins": 0,
+              "winRate": 0.92,
+              "double": 4,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 41,
+              "scriptWins": 0,
+              "winRate": 0.82,
+              "double": 9,
+              "timeout": 6,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 39,
+              "scriptWins": 0,
+              "winRate": 0.78,
+              "double": 11,
+              "timeout": 5,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_roar",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 49,
+            "scriptWins": 0,
+            "winRate": 0.98,
+            "double": 1,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 0,
+              "winRate": 0.98,
+              "double": 1,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 0,
+              "winRate": 0.98,
+              "double": 1,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 41,
+              "scriptWins": 0,
+              "winRate": 0.82,
+              "double": 9,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 40,
+              "scriptWins": 0,
+              "winRate": 0.8,
+              "double": 10,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 29,
+              "scriptWins": 0,
+              "winRate": 0.58,
+              "double": 21,
+              "timeout": 2,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 28,
+              "scriptWins": 0,
+              "winRate": 0.56,
+              "double": 22,
+              "timeout": 2,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_gaze",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 50,
+            "scriptWins": 0,
+            "winRate": 1,
+            "double": 0,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 45,
+              "scriptWins": 0,
+              "winRate": 0.9,
+              "double": 5,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 44,
+              "scriptWins": 0,
+              "winRate": 0.88,
+              "double": 6,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 31,
+              "scriptWins": 0,
+              "winRate": 0.62,
+              "double": 19,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 29,
+              "scriptWins": 0,
+              "winRate": 0.58,
+              "double": 21,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_spine",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 49,
+            "scriptWins": 0,
+            "winRate": 0.98,
+            "double": 1,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 0,
+              "winRate": 0.98,
+              "double": 1,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 48,
+              "scriptWins": 0,
+              "winRate": 0.96,
+              "double": 2,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 47,
+              "scriptWins": 0,
+              "winRate": 0.94,
+              "double": 3,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 47,
+              "scriptWins": 0,
+              "winRate": 0.94,
+              "double": 3,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 34,
+              "scriptWins": 1,
+              "winRate": 0.68,
+              "double": 15,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 32,
+              "scriptWins": 0,
+              "winRate": 0.64,
+              "double": 18,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_face",
+          "bestCounter": {
+            "style": "aggressive",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 1,
+            "scriptWins": 44,
+            "winRate": 0.02,
+            "double": 5,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 1,
+              "scriptWins": 44,
+              "winRate": 0.02,
+              "double": 5,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 48,
+              "winRate": 0,
+              "double": 2,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 49,
+              "winRate": 0,
+              "double": 1,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 50,
+              "winRate": 0,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 34,
+              "winRate": 0,
+              "double": 16,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 42,
+              "winRate": 0,
+              "double": 8,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "face_loop",
+          "bestCounter": {
+            "style": "aggressive",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 0,
+            "scriptWins": 44,
+            "winRate": 0,
+            "double": 6,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 44,
+              "winRate": 0,
+              "double": 6,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 43,
+              "winRate": 0,
+              "double": 7,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 48,
+              "winRate": 0,
+              "double": 2,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 49,
+              "winRate": 0,
+              "double": 1,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 40,
+              "winRate": 0,
+              "double": 10,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 35,
+              "winRate": 0,
+              "double": 15,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "turtle",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 50,
+            "scriptWins": 0,
+            "winRate": 1,
+            "double": 0,
+            "timeout": 19,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 19,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 21,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 47,
+              "scriptWins": 0,
+              "winRate": 0.94,
+              "double": 3,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 45,
+              "scriptWins": 0,
+              "winRate": 0.9,
+              "double": 5,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 42,
+              "scriptWins": 0,
+              "winRate": 0.84,
+              "double": 8,
+              "timeout": 7,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 38,
+              "scriptWins": 0,
+              "winRate": 0.76,
+              "double": 12,
+              "timeout": 3,
+              "draw": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "startGap": 2,
+      "summary": {
+        "games": 2700,
+        "outcomes": {
+          "single": {
+            "count": 2015,
+            "share": 0.7462962962962963
+          },
+          "double": {
+            "count": 598,
+            "share": 0.22148148148148147
+          },
+          "timeout": {
+            "count": 87,
+            "share": 0.03222222222222222
+          },
+          "details": {
+            "double_contact": 226,
+            "B_win": 975,
+            "A_win": 1040,
+            "double_fear": 372,
+            "timeout_B_win": 43,
+            "timeout_A_win": 44
+          }
+        },
+        "avgBeats": 13.248518518518518,
+        "medianBeats": 14,
+        "actionFrequency": {
+          "face": {
+            "count": 21833,
+            "share": 0.3051773783232227
+          },
+          "roar": {
+            "count": 19543,
+            "share": 0.2731682088842917
+          },
+          "gaze": {
+            "count": 7310,
+            "share": 0.10217774174610718
+          },
+          "spine": {
+            "count": 7144,
+            "share": 0.0998574264068659
+          },
+          "advance": {
+            "count": 7553,
+            "share": 0.10557434793547846
+          },
+          "retreat": {
+            "count": 6238,
+            "share": 0.08719353666377792
+          },
+          "stand": {
+            "count": 1921,
+            "share": 0.026851360040256074
+          }
+        },
+        "gumPerGame": 1.644074074074074
+      },
+      "styleMatrix": {
+        "aggressive": {
+          "aggressive": 0.37666666666666665,
+          "conservative": 0.27166666666666667,
+          "bluff": 0.48333333333333334
+        },
+        "conservative": {
+          "aggressive": 0.525,
+          "conservative": 0.395,
+          "bluff": 0.7683333333333333
+        },
+        "bluff": {
+          "aggressive": 0.21166666666666667,
+          "conservative": 0.12166666666666667,
+          "bluff": 0.35
+        }
+      },
+      "matchups": [
+        {
+          "styleA": "aggressive",
+          "styleB": "aggressive",
+          "games": 300,
+          "winsA": 127,
+          "winsB": 99,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 0,
+          "double": 74,
+          "timeout": 0,
+          "avgBeats": 11.29
+        },
+        {
+          "styleA": "aggressive",
+          "styleB": "conservative",
+          "games": 300,
+          "winsA": 81,
+          "winsB": 158,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 0,
+          "double": 61,
+          "timeout": 0,
+          "avgBeats": 13.67
+        },
+        {
+          "styleA": "aggressive",
+          "styleB": "bluff",
+          "games": 300,
+          "winsA": 144,
+          "winsB": 60,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 0,
+          "double": 96,
+          "timeout": 0,
+          "avgBeats": 11.206666666666667
+        },
+        {
+          "styleA": "conservative",
+          "styleB": "aggressive",
+          "games": 300,
+          "winsA": 157,
+          "winsB": 81,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 1,
+          "double": 61,
+          "timeout": 1,
+          "avgBeats": 13.9
+        },
+        {
+          "styleA": "conservative",
+          "styleB": "conservative",
+          "games": 300,
+          "winsA": 108,
+          "winsB": 89,
+          "timeoutWinsA": 22,
+          "timeoutWinsB": 18,
+          "double": 63,
+          "timeout": 40,
+          "avgBeats": 15.88
+        },
+        {
+          "styleA": "conservative",
+          "styleB": "bluff",
+          "games": 300,
+          "winsA": 218,
+          "winsB": 38,
+          "timeoutWinsA": 10,
+          "timeoutWinsB": 6,
+          "double": 28,
+          "timeout": 16,
+          "avgBeats": 14.456666666666667
+        },
+        {
+          "styleA": "bluff",
+          "styleB": "aggressive",
+          "games": 300,
+          "winsA": 67,
+          "winsB": 146,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 0,
+          "double": 87,
+          "timeout": 0,
+          "avgBeats": 11.513333333333334
+        },
+        {
+          "styleA": "bluff",
+          "styleB": "conservative",
+          "games": 300,
+          "winsA": 24,
+          "winsB": 220,
+          "timeoutWinsA": 5,
+          "timeoutWinsB": 13,
+          "double": 38,
+          "timeout": 18,
+          "avgBeats": 14.796666666666667
+        },
+        {
+          "styleA": "bluff",
+          "styleB": "bluff",
+          "games": 300,
+          "winsA": 114,
+          "winsB": 84,
+          "timeoutWinsA": 7,
+          "timeoutWinsB": 5,
+          "double": 90,
+          "timeout": 12,
+          "avgBeats": 12.523333333333333
+        }
+      ],
+      "fixedCounter": [
+        {
+          "script": "always_advance",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 39,
+            "scriptWins": 0,
+            "winRate": 0.78,
+            "double": 11,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 39,
+              "scriptWins": 0,
+              "winRate": 0.78,
+              "double": 11,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 33,
+              "scriptWins": 0,
+              "winRate": 0.66,
+              "double": 17,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 1,
+              "scriptWins": 0,
+              "winRate": 0.02,
+              "double": 49,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 0,
+              "winRate": 0,
+              "double": 50,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 0,
+              "winRate": 0,
+              "double": 50,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 0,
+              "winRate": 0,
+              "double": 50,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "always_retreat",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 49,
+            "scriptWins": 0,
+            "winRate": 0.98,
+            "double": 1,
+            "timeout": 22,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 0,
+              "winRate": 0.98,
+              "double": 1,
+              "timeout": 22,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 0,
+              "winRate": 0.98,
+              "double": 1,
+              "timeout": 22,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 46,
+              "scriptWins": 0,
+              "winRate": 0.92,
+              "double": 4,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 46,
+              "scriptWins": 0,
+              "winRate": 0.92,
+              "double": 4,
+              "timeout": 1,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 44,
+              "scriptWins": 1,
+              "winRate": 0.88,
+              "double": 5,
+              "timeout": 18,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 40,
+              "scriptWins": 0,
+              "winRate": 0.8,
+              "double": 10,
+              "timeout": 19,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_roar",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 49,
+            "scriptWins": 1,
+            "winRate": 0.98,
+            "double": 0,
+            "timeout": 3,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 1,
+              "winRate": 0.98,
+              "double": 0,
+              "timeout": 3,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 1,
+              "winRate": 0.98,
+              "double": 0,
+              "timeout": 5,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 45,
+              "scriptWins": 0,
+              "winRate": 0.9,
+              "double": 5,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 42,
+              "scriptWins": 0,
+              "winRate": 0.84,
+              "double": 8,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 38,
+              "scriptWins": 1,
+              "winRate": 0.76,
+              "double": 11,
+              "timeout": 10,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 32,
+              "scriptWins": 3,
+              "winRate": 0.64,
+              "double": 15,
+              "timeout": 10,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_gaze",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 50,
+            "scriptWins": 0,
+            "winRate": 1,
+            "double": 0,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 0,
+              "winRate": 0.98,
+              "double": 1,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 0,
+              "winRate": 0.98,
+              "double": 1,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 48,
+              "scriptWins": 0,
+              "winRate": 0.96,
+              "double": 2,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 47,
+              "scriptWins": 0,
+              "winRate": 0.94,
+              "double": 3,
+              "timeout": 1,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_spine",
+          "bestCounter": {
+            "style": "aggressive",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 50,
+            "scriptWins": 0,
+            "winRate": 1,
+            "double": 0,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 47,
+              "scriptWins": 0,
+              "winRate": 0.94,
+              "double": 3,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 47,
+              "scriptWins": 1,
+              "winRate": 0.94,
+              "double": 2,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 44,
+              "scriptWins": 1,
+              "winRate": 0.88,
+              "double": 5,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_face",
+          "bestCounter": {
+            "style": "aggressive",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 0,
+            "scriptWins": 50,
+            "winRate": 0,
+            "double": 0,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 50,
+              "winRate": 0,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 49,
+              "winRate": 0,
+              "double": 1,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 50,
+              "winRate": 0,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 50,
+              "winRate": 0,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 48,
+              "winRate": 0,
+              "double": 2,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 43,
+              "winRate": 0,
+              "double": 7,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "face_loop",
+          "bestCounter": {
+            "style": "aggressive",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 1,
+            "scriptWins": 48,
+            "winRate": 0.02,
+            "double": 1,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 1,
+              "scriptWins": 48,
+              "winRate": 0.02,
+              "double": 1,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 48,
+              "winRate": 0,
+              "double": 2,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 50,
+              "winRate": 0,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 50,
+              "winRate": 0,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 48,
+              "winRate": 0,
+              "double": 2,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 45,
+              "winRate": 0,
+              "double": 5,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "turtle",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "B",
+            "games": 50,
+            "counterWins": 50,
+            "scriptWins": 0,
+            "winRate": 1,
+            "double": 0,
+            "timeout": 26,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 26,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 0,
+              "winRate": 0.98,
+              "double": 1,
+              "timeout": 28,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 48,
+              "scriptWins": 0,
+              "winRate": 0.96,
+              "double": 2,
+              "timeout": 2,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 45,
+              "scriptWins": 0,
+              "winRate": 0.9,
+              "double": 5,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 44,
+              "scriptWins": 0,
+              "winRate": 0.88,
+              "double": 6,
+              "timeout": 22,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 42,
+              "scriptWins": 0,
+              "winRate": 0.84,
+              "double": 8,
+              "timeout": 22,
+              "draw": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "startGap": 3,
+      "summary": {
+        "games": 2700,
+        "outcomes": {
+          "single": {
+            "count": 1987,
+            "share": 0.7359259259259259
+          },
+          "double": {
+            "count": 477,
+            "share": 0.17666666666666667
+          },
+          "timeout": {
+            "count": 236,
+            "share": 0.0874074074074074
+          },
+          "details": {
+            "A_win": 968,
+            "double_contact": 210,
+            "double_fear": 267,
+            "B_win": 1019,
+            "timeout_A_win": 132,
+            "timeout_B_win": 102,
+            "timeout_draw": 2
+          }
+        },
+        "avgBeats": 13.90962962962963,
+        "medianBeats": 14,
+        "actionFrequency": {
+          "face": {
+            "count": 17242,
+            "share": 0.22955053786345725
+          },
+          "roar": {
+            "count": 20863,
+            "share": 0.27775854723612736
+          },
+          "gaze": {
+            "count": 10589,
+            "share": 0.14097614229417404
+          },
+          "spine": {
+            "count": 7003,
+            "share": 0.0932341037384173
+          },
+          "advance": {
+            "count": 10550,
+            "share": 0.14045691766961338
+          },
+          "retreat": {
+            "count": 6591,
+            "share": 0.08774896155075088
+          },
+          "stand": {
+            "count": 2274,
+            "share": 0.030274789647459794
+          }
+        },
+        "gumPerGame": 1.6514814814814816
+      },
+      "styleMatrix": {
+        "aggressive": {
+          "aggressive": 0.33666666666666667,
+          "conservative": 0.11833333333333333,
+          "bluff": 0.4033333333333333
+        },
+        "conservative": {
+          "aggressive": 0.77,
+          "conservative": 0.425,
+          "bluff": 0.885
+        },
+        "bluff": {
+          "aggressive": 0.305,
+          "conservative": 0.07166666666666667,
+          "bluff": 0.38666666666666666
+        }
+      },
+      "matchups": [
+        {
+          "styleA": "aggressive",
+          "styleB": "aggressive",
+          "games": 300,
+          "winsA": 98,
+          "winsB": 104,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 0,
+          "double": 98,
+          "timeout": 0,
+          "avgBeats": 10.443333333333333
+        },
+        {
+          "styleA": "aggressive",
+          "styleB": "conservative",
+          "games": 300,
+          "winsA": 36,
+          "winsB": 228,
+          "timeoutWinsA": 2,
+          "timeoutWinsB": 1,
+          "double": 33,
+          "timeout": 3,
+          "avgBeats": 13.97
+        },
+        {
+          "styleA": "aggressive",
+          "styleB": "bluff",
+          "games": 300,
+          "winsA": 126,
+          "winsB": 93,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 0,
+          "double": 81,
+          "timeout": 0,
+          "avgBeats": 11.71
+        },
+        {
+          "styleA": "conservative",
+          "styleB": "aggressive",
+          "games": 300,
+          "winsA": 225,
+          "winsB": 33,
+          "timeoutWinsA": 8,
+          "timeoutWinsB": 0,
+          "double": 34,
+          "timeout": 8,
+          "avgBeats": 13.933333333333334
+        },
+        {
+          "styleA": "conservative",
+          "styleB": "conservative",
+          "games": 300,
+          "winsA": 68,
+          "winsB": 88,
+          "timeoutWinsA": 48,
+          "timeoutWinsB": 51,
+          "double": 43,
+          "timeout": 101,
+          "avgBeats": 17.35
+        },
+        {
+          "styleA": "conservative",
+          "styleB": "bluff",
+          "games": 300,
+          "winsA": 221,
+          "winsB": 12,
+          "timeoutWinsA": 50,
+          "timeoutWinsB": 6,
+          "double": 11,
+          "timeout": 56,
+          "avgBeats": 16.19
+        },
+        {
+          "styleA": "bluff",
+          "styleB": "aggressive",
+          "games": 300,
+          "winsA": 90,
+          "winsB": 114,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 2,
+          "double": 94,
+          "timeout": 2,
+          "avgBeats": 11.603333333333333
+        },
+        {
+          "styleA": "bluff",
+          "styleB": "conservative",
+          "games": 300,
+          "winsA": 17,
+          "winsB": 226,
+          "timeoutWinsA": 8,
+          "timeoutWinsB": 34,
+          "double": 15,
+          "timeout": 42,
+          "avgBeats": 16.026666666666667
+        },
+        {
+          "styleA": "bluff",
+          "styleB": "bluff",
+          "games": 300,
+          "winsA": 87,
+          "winsB": 121,
+          "timeoutWinsA": 16,
+          "timeoutWinsB": 8,
+          "double": 68,
+          "timeout": 24,
+          "avgBeats": 13.96
+        }
+      ],
+      "fixedCounter": [
+        {
+          "script": "always_advance",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "B",
+            "games": 50,
+            "counterWins": 21,
+            "scriptWins": 0,
+            "winRate": 0.42,
+            "double": 29,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 21,
+              "scriptWins": 0,
+              "winRate": 0.42,
+              "double": 29,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 20,
+              "scriptWins": 0,
+              "winRate": 0.4,
+              "double": 30,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 3,
+              "scriptWins": 0,
+              "winRate": 0.06,
+              "double": 47,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 2,
+              "scriptWins": 0,
+              "winRate": 0.04,
+              "double": 48,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 0,
+              "winRate": 0,
+              "double": 50,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 0,
+              "winRate": 0,
+              "double": 50,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "always_retreat",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 50,
+            "scriptWins": 0,
+            "winRate": 1,
+            "double": 0,
+            "timeout": 39,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 39,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 37,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 0,
+              "winRate": 0.98,
+              "double": 1,
+              "timeout": 1,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 44,
+              "scriptWins": 0,
+              "winRate": 0.88,
+              "double": 6,
+              "timeout": 30,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 43,
+              "scriptWins": 0,
+              "winRate": 0.86,
+              "double": 7,
+              "timeout": 4,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 41,
+              "scriptWins": 0,
+              "winRate": 0.82,
+              "double": 9,
+              "timeout": 21,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_roar",
+          "bestCounter": {
+            "style": "aggressive",
+            "seat": "B",
+            "games": 50,
+            "counterWins": 46,
+            "scriptWins": 0,
+            "winRate": 0.92,
+            "double": 4,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 46,
+              "scriptWins": 0,
+              "winRate": 0.92,
+              "double": 4,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 45,
+              "scriptWins": 0,
+              "winRate": 0.9,
+              "double": 5,
+              "timeout": 1,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 30,
+              "scriptWins": 20,
+              "winRate": 0.6,
+              "double": 0,
+              "timeout": 38,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 26,
+              "scriptWins": 17,
+              "winRate": 0.52,
+              "double": 7,
+              "timeout": 18,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 24,
+              "scriptWins": 26,
+              "winRate": 0.48,
+              "double": 0,
+              "timeout": 36,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 21,
+              "scriptWins": 20,
+              "winRate": 0.42,
+              "double": 9,
+              "timeout": 22,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_gaze",
+          "bestCounter": {
+            "style": "aggressive",
+            "seat": "B",
+            "games": 50,
+            "counterWins": 50,
+            "scriptWins": 0,
+            "winRate": 1,
+            "double": 0,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 3,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 0,
+              "winRate": 0.98,
+              "double": 1,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 48,
+              "scriptWins": 2,
+              "winRate": 0.96,
+              "double": 0,
+              "timeout": 5,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 48,
+              "scriptWins": 1,
+              "winRate": 0.96,
+              "double": 1,
+              "timeout": 5,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 48,
+              "scriptWins": 1,
+              "winRate": 0.96,
+              "double": 1,
+              "timeout": 3,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_spine",
+          "bestCounter": {
+            "style": "aggressive",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 50,
+            "scriptWins": 0,
+            "winRate": 1,
+            "double": 0,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 4,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 7,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 45,
+              "scriptWins": 4,
+              "winRate": 0.9,
+              "double": 1,
+              "timeout": 1,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 42,
+              "scriptWins": 5,
+              "winRate": 0.84,
+              "double": 3,
+              "timeout": 8,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_face",
+          "bestCounter": {
+            "style": "bluff",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 2,
+            "scriptWins": 42,
+            "winRate": 0.04,
+            "double": 6,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 2,
+              "scriptWins": 42,
+              "winRate": 0.04,
+              "double": 6,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 1,
+              "scriptWins": 43,
+              "winRate": 0.02,
+              "double": 6,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 42,
+              "winRate": 0,
+              "double": 8,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 40,
+              "winRate": 0,
+              "double": 10,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 50,
+              "winRate": 0,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 49,
+              "winRate": 0,
+              "double": 1,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "face_loop",
+          "bestCounter": {
+            "style": "aggressive",
+            "seat": "B",
+            "games": 50,
+            "counterWins": 1,
+            "scriptWins": 41,
+            "winRate": 0.02,
+            "double": 8,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 1,
+              "scriptWins": 41,
+              "winRate": 0.02,
+              "double": 8,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 1,
+              "scriptWins": 42,
+              "winRate": 0.02,
+              "double": 7,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 40,
+              "winRate": 0,
+              "double": 10,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 49,
+              "winRate": 0,
+              "double": 1,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 49,
+              "winRate": 0,
+              "double": 1,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 41,
+              "winRate": 0,
+              "double": 9,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "turtle",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 50,
+            "scriptWins": 0,
+            "winRate": 1,
+            "double": 0,
+            "timeout": 34,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 34,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 32,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 46,
+              "scriptWins": 0,
+              "winRate": 0.92,
+              "double": 4,
+              "timeout": 1,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 46,
+              "scriptWins": 0,
+              "winRate": 0.92,
+              "double": 4,
+              "timeout": 30,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 44,
+              "scriptWins": 0,
+              "winRate": 0.88,
+              "double": 6,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 44,
+              "scriptWins": 0,
+              "winRate": 0.88,
+              "double": 6,
+              "timeout": 31,
+              "draw": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "startGap": 4,
+      "summary": {
+        "games": 2700,
+        "outcomes": {
+          "single": {
+            "count": 1929,
+            "share": 0.7144444444444444
+          },
+          "double": {
+            "count": 447,
+            "share": 0.16555555555555557
+          },
+          "timeout": {
+            "count": 324,
+            "share": 0.12
+          },
+          "details": {
+            "B_win": 988,
+            "double_contact": 193,
+            "double_fear": 254,
+            "A_win": 941,
+            "timeout_B_win": 159,
+            "timeout_A_win": 158,
+            "timeout_draw": 7
+          }
+        },
+        "avgBeats": 14.601481481481482,
+        "medianBeats": 15,
+        "actionFrequency": {
+          "face": {
+            "count": 16039,
+            "share": 0.203416700487013
+          },
+          "roar": {
+            "count": 24209,
+            "share": 0.307033786525974
+          },
+          "gaze": {
+            "count": 12536,
+            "share": 0.15898944805194806
+          },
+          "spine": {
+            "count": 5825,
+            "share": 0.0738763189935065
+          },
+          "advance": {
+            "count": 12187,
+            "share": 0.15456321022727273
+          },
+          "retreat": {
+            "count": 5597,
+            "share": 0.07098467938311688
+          },
+          "stand": {
+            "count": 2455,
+            "share": 0.031135856331168832
+          }
+        },
+        "gumPerGame": 1.6307407407407408
+      },
+      "styleMatrix": {
+        "aggressive": {
+          "aggressive": 0.3616666666666667,
+          "conservative": 0.07166666666666667,
+          "bluff": 0.4
+        },
+        "conservative": {
+          "aggressive": 0.8483333333333334,
+          "conservative": 0.38,
+          "bluff": 0.9333333333333333
+        },
+        "bluff": {
+          "aggressive": 0.3433333333333333,
+          "conservative": 0.02666666666666667,
+          "bluff": 0.37833333333333335
+        }
+      },
+      "matchups": [
+        {
+          "styleA": "aggressive",
+          "styleB": "aggressive",
+          "games": 300,
+          "winsA": 107,
+          "winsB": 110,
+          "timeoutWinsA": 0,
+          "timeoutWinsB": 0,
+          "double": 83,
+          "timeout": 0,
+          "avgBeats": 11.803333333333333
+        },
+        {
+          "styleA": "aggressive",
+          "styleB": "conservative",
+          "games": 300,
+          "winsA": 18,
+          "winsB": 248,
+          "timeoutWinsA": 3,
+          "timeoutWinsB": 8,
+          "double": 23,
+          "timeout": 11,
+          "avgBeats": 14.3
+        },
+        {
+          "styleA": "aggressive",
+          "styleB": "bluff",
+          "games": 300,
+          "winsA": 113,
+          "winsB": 100,
+          "timeoutWinsA": 2,
+          "timeoutWinsB": 3,
+          "double": 82,
+          "timeout": 5,
+          "avgBeats": 12.626666666666667
+        },
+        {
+          "styleA": "conservative",
+          "styleB": "aggressive",
+          "games": 300,
+          "winsA": 247,
+          "winsB": 21,
+          "timeoutWinsA": 6,
+          "timeoutWinsB": 1,
+          "double": 25,
+          "timeout": 7,
+          "avgBeats": 14.276666666666667
+        },
+        {
+          "styleA": "conservative",
+          "styleB": "conservative",
+          "games": 300,
+          "winsA": 49,
+          "winsB": 49,
+          "timeoutWinsA": 68,
+          "timeoutWinsB": 62,
+          "double": 65,
+          "timeout": 137,
+          "avgBeats": 17.39666666666667
+        },
+        {
+          "styleA": "conservative",
+          "styleB": "bluff",
+          "games": 300,
+          "winsA": 222,
+          "winsB": 7,
+          "timeoutWinsA": 52,
+          "timeoutWinsB": 5,
+          "double": 14,
+          "timeout": 57,
+          "avgBeats": 16.483333333333334
+        },
+        {
+          "styleA": "bluff",
+          "styleB": "aggressive",
+          "games": 300,
+          "winsA": 100,
+          "winsB": 123,
+          "timeoutWinsA": 3,
+          "timeoutWinsB": 2,
+          "double": 72,
+          "timeout": 5,
+          "avgBeats": 12.873333333333333
+        },
+        {
+          "styleA": "bluff",
+          "styleB": "conservative",
+          "games": 300,
+          "winsA": 1,
+          "winsB": 233,
+          "timeoutWinsA": 3,
+          "timeoutWinsB": 53,
+          "double": 10,
+          "timeout": 56,
+          "avgBeats": 16.7
+        },
+        {
+          "styleA": "bluff",
+          "styleB": "bluff",
+          "games": 300,
+          "winsA": 84,
+          "winsB": 97,
+          "timeoutWinsA": 21,
+          "timeoutWinsB": 25,
+          "double": 73,
+          "timeout": 46,
+          "avgBeats": 14.953333333333333
+        }
+      ],
+      "fixedCounter": [
+        {
+          "script": "always_advance",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 21,
+            "scriptWins": 0,
+            "winRate": 0.42,
+            "double": 29,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 21,
+              "scriptWins": 0,
+              "winRate": 0.42,
+              "double": 29,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 17,
+              "scriptWins": 0,
+              "winRate": 0.34,
+              "double": 33,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 4,
+              "scriptWins": 0,
+              "winRate": 0.08,
+              "double": 46,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 2,
+              "scriptWins": 0,
+              "winRate": 0.04,
+              "double": 48,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 0,
+              "winRate": 0,
+              "double": 50,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 0,
+              "winRate": 0,
+              "double": 50,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "always_retreat",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 50,
+            "scriptWins": 0,
+            "winRate": 1,
+            "double": 0,
+            "timeout": 48,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 48,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 50,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 46,
+              "scriptWins": 0,
+              "winRate": 0.92,
+              "double": 4,
+              "timeout": 8,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 45,
+              "scriptWins": 0,
+              "winRate": 0.9,
+              "double": 5,
+              "timeout": 3,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 45,
+              "scriptWins": 0,
+              "winRate": 0.9,
+              "double": 5,
+              "timeout": 38,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 43,
+              "scriptWins": 0,
+              "winRate": 0.86,
+              "double": 7,
+              "timeout": 40,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_roar",
+          "bestCounter": {
+            "style": "aggressive",
+            "seat": "B",
+            "games": 50,
+            "counterWins": 42,
+            "scriptWins": 2,
+            "winRate": 0.84,
+            "double": 6,
+            "timeout": 4,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 42,
+              "scriptWins": 2,
+              "winRate": 0.84,
+              "double": 6,
+              "timeout": 4,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 41,
+              "scriptWins": 0,
+              "winRate": 0.82,
+              "double": 9,
+              "timeout": 1,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 21,
+              "scriptWins": 25,
+              "winRate": 0.42,
+              "double": 4,
+              "timeout": 28,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 18,
+              "scriptWins": 30,
+              "winRate": 0.36,
+              "double": 2,
+              "timeout": 31,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 14,
+              "scriptWins": 36,
+              "winRate": 0.28,
+              "double": 0,
+              "timeout": 46,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 11,
+              "scriptWins": 39,
+              "winRate": 0.22,
+              "double": 0,
+              "timeout": 46,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_gaze",
+          "bestCounter": {
+            "style": "aggressive",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 49,
+            "scriptWins": 1,
+            "winRate": 0.98,
+            "double": 0,
+            "timeout": 2,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 1,
+              "winRate": 0.98,
+              "double": 0,
+              "timeout": 2,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 49,
+              "scriptWins": 1,
+              "winRate": 0.98,
+              "double": 0,
+              "timeout": 3,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 48,
+              "scriptWins": 2,
+              "winRate": 0.96,
+              "double": 0,
+              "timeout": 5,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 47,
+              "scriptWins": 2,
+              "winRate": 0.94,
+              "double": 1,
+              "timeout": 2,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 43,
+              "scriptWins": 4,
+              "winRate": 0.86,
+              "double": 2,
+              "timeout": 8,
+              "draw": 1
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 41,
+              "scriptWins": 7,
+              "winRate": 0.82,
+              "double": 2,
+              "timeout": 13,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_spine",
+          "bestCounter": {
+            "style": "aggressive",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 50,
+            "scriptWins": 0,
+            "winRate": 1,
+            "double": 0,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 2,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 46,
+              "scriptWins": 3,
+              "winRate": 0.92,
+              "double": 1,
+              "timeout": 9,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 43,
+              "scriptWins": 6,
+              "winRate": 0.86,
+              "double": 1,
+              "timeout": 10,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "only_face",
+          "bestCounter": {
+            "style": "bluff",
+            "seat": "B",
+            "games": 50,
+            "counterWins": 6,
+            "scriptWins": 41,
+            "winRate": 0.12,
+            "double": 3,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 6,
+              "scriptWins": 41,
+              "winRate": 0.12,
+              "double": 3,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 1,
+              "scriptWins": 47,
+              "winRate": 0.02,
+              "double": 2,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 1,
+              "scriptWins": 44,
+              "winRate": 0.02,
+              "double": 5,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 48,
+              "winRate": 0,
+              "double": 2,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 47,
+              "winRate": 0,
+              "double": 3,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 46,
+              "winRate": 0,
+              "double": 4,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "face_loop",
+          "bestCounter": {
+            "style": "bluff",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 5,
+            "scriptWins": 39,
+            "winRate": 0.1,
+            "double": 6,
+            "timeout": 0,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 5,
+              "scriptWins": 39,
+              "winRate": 0.1,
+              "double": 6,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 2,
+              "scriptWins": 47,
+              "winRate": 0.04,
+              "double": 1,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 2,
+              "scriptWins": 43,
+              "winRate": 0.04,
+              "double": 5,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 1,
+              "scriptWins": 43,
+              "winRate": 0.02,
+              "double": 6,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 1,
+              "scriptWins": 39,
+              "winRate": 0.02,
+              "double": 10,
+              "timeout": 0,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 0,
+              "scriptWins": 44,
+              "winRate": 0,
+              "double": 6,
+              "timeout": 0,
+              "draw": 0
+            }
+          ]
+        },
+        {
+          "script": "turtle",
+          "bestCounter": {
+            "style": "conservative",
+            "seat": "A",
+            "games": 50,
+            "counterWins": 50,
+            "scriptWins": 0,
+            "winRate": 1,
+            "double": 0,
+            "timeout": 47,
+            "draw": 0
+          },
+          "trials": [
+            {
+              "style": "conservative",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 47,
+              "draw": 0
+            },
+            {
+              "style": "conservative",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 50,
+              "scriptWins": 0,
+              "winRate": 1,
+              "double": 0,
+              "timeout": 48,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 48,
+              "scriptWins": 0,
+              "winRate": 0.96,
+              "double": 2,
+              "timeout": 4,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 48,
+              "scriptWins": 0,
+              "winRate": 0.96,
+              "double": 2,
+              "timeout": 42,
+              "draw": 0
+            },
+            {
+              "style": "bluff",
+              "seat": "B",
+              "games": 50,
+              "counterWins": 43,
+              "scriptWins": 0,
+              "winRate": 0.86,
+              "double": 7,
+              "timeout": 38,
+              "draw": 0
+            },
+            {
+              "style": "aggressive",
+              "seat": "A",
+              "games": 50,
+              "counterWins": 42,
+              "scriptWins": 0,
+              "winRate": 0.84,
+              "double": 8,
+              "timeout": 3,
+              "draw": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

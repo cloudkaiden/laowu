@@ -17,15 +17,18 @@ const SCRIPT_NAMES = [
   'turtle'
 ];
 
-function estimateOppFear(tierIndex) {
-  return Math.min(100, tierIndex * 25);
+function estimateOppFear(obs) {
+  // 信息结构消融实验：仅在 cfg.sim.exposeExactFear=true 时使用精确值；
+  // 默认仍只按外泄档位（25 点一档）估计。
+  if (obs.oppFearExact !== undefined) return obs.oppFearExact;
+  return Math.min(100, obs.oppTierIndex * 25);
 }
 
 function scoreAction(action, obs, p) {
   const g = obs.g;
   const tier = obs.oppTierIndex;
   const myFear = obs.myFear;
-  const estimateOpp = estimateOppFear(tier);
+  const estimateOpp = estimateOppFear(obs);
   const losing = myFear - estimateOpp > 12;
   const urgency = Math.max(0, obs.beat - 7) * 0.4;
 
@@ -61,6 +64,8 @@ function scoreAction(action, obs, p) {
       let s = 2.2 + (g === 2 ? 0.9 : 0.2) - p.riskAversion * 0.5 + urgency * 0.5;
       if (obs.oppLast === 'spine') s += 3.2;
       if (myFear >= 75) s -= 0.6;
+      // nearSpine：研究用开关，纠正「近带偏好贴脸(7) 而不是棘背(11)」的启发式偏差
+      if (p.nearSpine && g === 2) s -= 1.8;
       return s;
     }
     case 'roar': {
@@ -81,6 +86,7 @@ function scoreAction(action, obs, p) {
     case 'spine': {
       let s = 1.4 + (g <= 3 ? 0.5 : 0);
       if (obs.oppLast === 'gaze') s += 2.4;
+      if (p.nearSpine && g === 2) s += 1.8;
       return s;
     }
     default:
