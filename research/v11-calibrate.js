@@ -55,7 +55,7 @@ function runLevel(level, levelIndex) {
         mode: 'pve',
         playerName: '白爪',
         oppName: '黑尾',
-        ai: aiApi.createAI(levelForRun.ai, levelForRun.persona, { mercy: mercy }),
+        ai: aiApi.createAI(levelForRun.ai, levelForRun.persona, { mercy: mercy, combo: !!levelForRun.combo }),
         seed: seed
       });
       matchApi.startBeat(m);

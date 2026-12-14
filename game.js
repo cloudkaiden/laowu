@@ -62,6 +62,7 @@ var app = {
   handover: { show: false, nextSide: 'B', canBack: false },
   encounterUntil: 0,
   revealAt: 0,
+  humanRetreatQueued: false,
   paused: false,
   pauseAt: 0,
   timeLeftMs: 0,
@@ -205,12 +206,13 @@ app.startLevel = function (id) {
   app.resultView = null;
   app.resultRecorded = false;
   app.hotseatActor = 'A';
+  app.humanRetreatQueued = false;
   app.match = matchApi.makeMatch({
     level: lv,
     mode: 'pve',
     playerName: '白爪',
     oppName: '黑尾',
-    ai: aiApi.createAI(lv.ai, lv.persona, { mercy: lv.aiMercy || 0 }),
+    ai: aiApi.createAI(lv.ai, lv.persona, { mercy: lv.aiMercy || 0, combo: !!lv.combo }),
     talent: talent.createForPlayer(app.save),
     seed: Date.now()
   });
@@ -243,6 +245,7 @@ app.startHotseat = function () {
   matchApi.startBeat(app.match);
   app.hotseatActor = 'A';
   app.encounterUntil = 0;
+  app.humanRetreatQueued = false;
   app.dropPlan();
   app.handover = { show: true, nextSide: 'A', canBack: false };
   app.scene = 'match';
@@ -273,6 +276,7 @@ app.quitMatch = function () {
   app.match = null;
   app.view = null;
   app.paused = false;
+  app.humanRetreatQueued = false;
   app.handover.show = false;
   app.scene = 'levelSelect';
 };
@@ -305,6 +309,12 @@ function canOperate() {
   if (app.encounterUntil && Date.now() < app.encounterUntil) return false;
   return app.match.phase === 'select';
 }
+
+app.queueHumanRetreat = function () {
+  if (app.scene !== 'match' || !app.match || app.paused) return;
+  if (app.match.phase !== 'humanWarn') return;
+  app.humanRetreatQueued = !app.humanRetreatQueued;
+};
 
 app.pickAction = function (action) {
   if (!canOperate()) return;
@@ -434,6 +444,7 @@ app.advanceFromReveal = function () {
   matchApi.nextBeat(app.match);
   if (app.match.outcome) { app.showResult(); return; }
   app.revealAt = 0;
+  app.humanRetreatQueued = false;
   if (app.isHotseat) {
     app.hotseatActor = 'A';
     app.dropPlan();
@@ -492,7 +503,7 @@ app.showResult = function () {
   app.resultRecorded = true;
   var m = app.match;
   var lv = app.level;
-  var outcome = m.outcome || matchApi.matchTimeout(m);
+  var outcome = m.outcome || matchApi.matchTimeout(m, 'seconds');
   var isHotseat = app.isHotseat;
   var win = !isHotseat && outcome.winner === 'A';
   var draw = !outcome.winner;
@@ -506,11 +517,11 @@ app.showResult = function () {
     title = outcome.winner === 'A' ? (app.hotseat.p1 + ' 赢了')
       : outcome.winner === 'B' ? (app.hotseat.p2 + ' 赢了')
         : '双输 / 平局';
-  } else if (outcome.detail === 'double_contact') {
+  } else if (outcome.kind === 'double_contact') {
     title = '双输 · 接触';
-  } else if (outcome.detail === 'double_eye') {
+  } else if (outcome.kind === 'double_eye') {
     title = '双输 · 眼神交汇';
-  } else if (outcome.detail === 'double_fear') {
+  } else if (outcome.kind === 'double_fear') {
     title = '双输 · 同拍满恐惧';
   } else if (outcome.kind === 'timeout' && !outcome.winner) {
     title = '平局';
@@ -527,7 +538,7 @@ app.showResult = function () {
   var rec = null;
   if (!isHotseat) {
     if (win) {
-      var starsRes = campaign.starsForWin(outcome.beats, m.players.A.fear, m.players.B.fear);
+      var starsRes = campaign.starsForWin(outcome.beats, m.players.A.fear, m.players.B.fear, lv.id);
       stars = starsRes;
       rec = campaign.recordWin(app.save, lv, {
         beats: outcome.beats,
@@ -535,8 +546,9 @@ app.showResult = function () {
         oppFear: m.players.B.fear
       });
       gained = rec.points;
+      var star3Diff = campaign.star3DiffFor(lv.id);
       starsText = starsRes === 3
-        ? '恐惧差 ≥' + campaign.STAR3_DIFF + ' · ≤' + campaign.STAR3_MAX_BEATS + ' 拍'
+        ? '恐惧差 ≥' + star3Diff + ' · ≤' + campaign.STAR3_MAX_BEATS + ' 拍' + (lv.id === '1-1' ? '（序章放宽）' : '')
         : starsRes === 2
           ? '恐惧差 ≥' + campaign.STAR2_DIFF
           : '险胜 · 恐惧差 <' + campaign.STAR2_DIFF;
@@ -611,7 +623,7 @@ app.showResult = function () {
     rewardNote: rewardNote,
     gainedPoints: gained,
     statsLine: '拍数 ' + outcome.beats + ' · 口香糖 ' + (m.players.A.gumUsed + m.players.B.gumUsed) + ' 次 · 人类 ' + m.humanCount + ' 次' +
-      (isHotseat ? '' : ' · 最佳 ' + campaign.bestBeatsOf(app.save, lv.id) + ' 拍'),
+      (isHotseat ? '' : (campaign.bestBeatsOf(app.save, lv.id) > 0 ? ' · 最佳 ' + campaign.bestBeatsOf(app.save, lv.id) + ' 拍' : '')),
     beats: outcome.beats,
     gumCount: m.players.A.gumUsed + m.players.B.gumUsed,
     humanCount: m.humanCount,
@@ -686,10 +698,16 @@ function update() {
   var m = app.match;
 
   if (!app.paused && m.phase === 'humanWarn' && now >= m.humanWarnUntil) {
+    var queuedRetreat = app.humanRetreatQueued;
+    app.humanRetreatQueued = false;
     matchApi.applyHumanEvent(m);
     app.toast('人类插手：双方 +' + m.humanLastAmount);
     app.dropPlan();
     app.refresh();
+    if (queuedRetreat && !m.outcome && app.legal.indexOf('retreat') >= 0) {
+      app.plan.action = 'retreat';
+      app.toast('人类插手：已按预约选后撤（仍需锁定）');
+    }
     if (m.outcome) { app.showResult(); return; }
   }
 
@@ -706,7 +724,7 @@ function update() {
 
   if (!app.paused && m.phase === 'select') {
     if (m.mode === 'pve' && m.deadlineAt && now > m.deadlineAt) {
-      matchApi.matchTimeout(m);
+      matchApi.matchTimeout(m, 'seconds');
       app.refresh();
       app.showResult();
       return;

@@ -47,7 +47,7 @@ function playGame(level, save, seed, opts) {
     mode: 'pve',
     playerName: '白爪',
     oppName: '黑尾',
-    ai: aiApi.createAI(level.ai, level.persona, { mercy: level.aiMercy || 0 }),
+    ai: aiApi.createAI(level.ai, level.persona, { mercy: level.aiMercy || 0, combo: !!level.combo }),
     talent: talentObj,
     seed: seed
   });
@@ -193,7 +193,7 @@ function runStars() {
       const my = m.players.A.fear;
       const opp = m.players.B.fear;
       diffSum += opp - my;
-      const s = campaign.starsForWin(o.beats, my, opp);
+      const s = campaign.starsForWin(o.beats, my, opp, level.id);
       newStars[s]++;
       totalNew[s]++;
       const so = oldStars(o.beats, my);
@@ -230,6 +230,7 @@ function runCampaigns(opts) {
   const campaigns = opts.campaigns;
   const build = opts.build;
   const buggy = !!opts.buggy;
+  const replayBudget = opts.replayBudget || 0;
   const attempts = [];
   const outcomeCounts = {};
   const starCounts = { 3: 0, 2: 0, 1: 0 };
@@ -240,7 +241,9 @@ function runCampaigns(opts) {
   let chapters13 = 0;
   let campaignsWithFull = 0;
   let full60 = 0;
+  let total48 = 0;
   let totalStarsSum = 0;
+  const totalStarsValues = [];
   let totalStarBonus = 0;
   for (let c = 0; c < campaigns; c++) {
     const save = storage.defaultSave();
@@ -260,7 +263,7 @@ function runCampaigns(opts) {
         const key = o.double ? o.detail : (o.kind === 'timeout' ? 'timeout' : 'single');
         outcomeCounts[key] = (outcomeCounts[key] || 0) + 1;
         if (o.winner === 'A') {
-          const winStars = campaign.starsForWin(o.beats, m.players.A.fear, m.players.B.fear);
+          const winStars = campaign.starsForWin(o.beats, m.players.A.fear, m.players.B.fear, level.id);
           starCounts[winStars]++;
           wins++;
           const rec = campaign.recordWin(save, level, {
@@ -271,6 +274,29 @@ function runCampaigns(opts) {
           if (rec.totalStarBonus) totalStarBonus++;
           if (build === 'tolerance') spendTolerance(save);
           cleared = true;
+          // 刷星：首次通关后重打，取最佳；budget=0 表示不刷。
+          let bestStar = winStars;
+          for (let r = 0; r < replayBudget && bestStar < 3; r++) {
+            attempt++;
+            games++;
+            const rs = (SEED + c * 1000003 + li * 10007 + attempt * 7919) >>> 0;
+            const rm = playGame(level, save, rs, { buggyTalent: buggy });
+            const ro = rm.outcome;
+            const rkey = ro.double ? ro.detail : (ro.kind === 'timeout' ? 'timeout' : 'single');
+            outcomeCounts[rkey] = (outcomeCounts[rkey] || 0) + 1;
+            if (ro.winner !== 'A') continue;
+            const s = campaign.starsForWin(ro.beats, rm.players.A.fear, rm.players.B.fear, level.id);
+            starCounts[s]++;
+            wins++;
+            if (s > bestStar) bestStar = s;
+            const rrec = campaign.recordWin(save, level, {
+              beats: ro.beats,
+              fear: rm.players.A.fear,
+              oppFear: rm.players.B.fear
+            });
+            if (rrec.totalStarBonus) totalStarBonus++;
+            if (build === 'tolerance') spendTolerance(save);
+          }
         } else if (o.double && !level.noRematch && !doubleUsed) {
           doubleUsed = true;
         } else {
@@ -292,6 +318,8 @@ function runCampaigns(opts) {
     if (fullHere > 0) campaignsWithFull++;
     const all = campaign.overall(save).stars;
     totalStarsSum += all;
+    totalStarsValues.push(all);
+    if (all >= 48) total48++;
     if (all === 60) full60++;
   }
   attempts.sort(function (a, b) { return a - b; });
@@ -301,10 +329,17 @@ function runCampaigns(opts) {
   };
   let sum = 0;
   for (let i = 0; i < attempts.length; i++) sum += attempts[i];
+  const starAt = {};
+  for (let t = 44; t <= 56; t++) {
+    let n = 0;
+    for (let i = 0; i < totalStarsValues.length; i++) if (totalStarsValues[i] >= t) n++;
+    starAt[t] = n / campaigns * 100;
+  }
   return {
     campaigns: campaigns,
     build: build,
     buggy: buggy,
+    replayBudget: replayBudget,
     meanAttempts: sum / campaigns,
     p50: pick(0.5),
     p90: pick(0.9),
@@ -326,8 +361,68 @@ function runCampaigns(opts) {
     chapter13Rate: chapters13 / totalChapters * 100,
     campaignsWithFullRate: campaignsWithFull / campaigns * 100,
     full60Rate: full60 / campaigns * 100,
+    total48Rate: total48 / campaigns * 100,
+    starAt: starAt,
     totalStarBonusAwards: totalStarBonus
   };
+}
+
+/* ---------- 星级阈值扫参 ---------- */
+
+function runStarSweep() {
+  const samples = [];
+  let totalWins = 0;
+  for (let li = 0; li < levelsData.LEVELS.length; li++) {
+    const level = levelsData.LEVELS[li];
+    const arr = [];
+    for (let i = 0; i < TRIALS; i++) {
+      const seed = (SEED + li * 100003 + i * 7919) >>> 0;
+      const m = playGame(level, null, seed, {});
+      if (m.outcome.winner !== 'A') continue;
+      arr.push({ beats: m.outcome.beats, diff: m.players.B.fear - m.players.A.fear });
+      totalWins++;
+    }
+    samples.push({ id: level.id, wins: arr });
+  }
+  const combos = [];
+  [12, 13, 14, 15].forEach(function (t3) {
+    [7, 8].forEach(function (t2) {
+      [12, 13, 14].forEach(function (b3) {
+        const all = { 3: 0, 2: 0, 1: 0 };
+        const first = { 3: 0, 2: 0, 1: 0 };
+        let firstWins = 0;
+        samples.forEach(function (level) {
+          const t3eff = level.id === '1-1' ? Math.min(12, t3) : t3;
+          level.wins.forEach(function (w) {
+            let s;
+            if (w.diff >= t3eff && w.beats <= b3) s = 3;
+            else if (w.diff >= t2) s = 2;
+            else s = 1;
+            all[s]++;
+            if (level.id === '1-1') {
+              firstWins++;
+              // 1-1 允许放宽到差 ≥12；拍数沿用当前上限。
+              if (w.diff >= Math.min(12, t3) && w.beats <= b3) first[3]++;
+            }
+          });
+        });
+        const wins = all[3] + all[2] + all[1];
+        const dist = {
+          3: all[3] / wins * 100,
+          2: all[2] / wins * 100,
+          1: all[1] / wins * 100
+        };
+        const pass = dist[3] >= 20 && dist[3] <= 30 && dist[2] >= 45 && dist[2] <= 55 && dist[1] >= 20 && dist[1] <= 30;
+        combos.push({
+          t3: t3, t2: t2, b3: b3,
+          dist: dist,
+          pass: pass,
+          first3: firstWins ? first[3] / firstWins * 100 : 0
+        });
+      });
+    });
+  });
+  return { samples: totalWins, combos: combos };
 }
 
 /* ---------- 输出 ---------- */
@@ -335,6 +430,7 @@ function runCampaigns(opts) {
 const out = {};
 if (MODE === 'all' || MODE === 'first') out.first = runFirst();
 if (MODE === 'all' || MODE === 'stars') out.stars = runStars();
+if (MODE === 'sweep') out.sweep = runStarSweep();
 if (MODE === 'all' || MODE === 'talent') {
   out.talent = {
     baselineFixed: runCampaigns({ campaigns: CAMPAIGNS, build: 'baseline', buggy: false }),
@@ -343,8 +439,13 @@ if (MODE === 'all' || MODE === 'talent') {
     toleranceBuggy: runCampaigns({ campaigns: CAMPAIGNS, build: 'tolerance', buggy: true })
   };
 }
-if (MODE === 'all' || MODE === 'campaign') {
+if (MODE === 'campaign') {
   out.campaign = runCampaigns({ campaigns: CAMPAIGNS, build: 'tolerance', buggy: BUGGY });
+}
+if (MODE === 'farm') {
+  out.farm = [0, 1, 2, 3].map(function (b) {
+    return runCampaigns({ campaigns: CAMPAIGNS, build: 'tolerance', replayBudget: b });
+  });
 }
 
 if (AS_JSON) {
@@ -375,6 +476,29 @@ if (AS_JSON) {
       '% / 2★ ' + pct(s.oldDist[2]) + '% / 1★ ' + pct(s.oldDist[1]) + '%');
     console.log('');
   }
+  if (out.sweep) {
+    const s = out.sweep;
+    console.log('== 星级阈值扫参（' + s.samples + ' 个胜利样本）==');
+    console.log('| 3★差 | 2★差 | 3★拍上限 | 3★ | 2★ | 1★ | 1-1 3★(放宽12) | 结果 |');
+    console.log('|---:|---:|---:|---:|---:|---:|---:|---|');
+    s.combos.forEach(function (c) {
+      console.log('| ' + c.t3 + ' | ' + c.t2 + ' | ' + c.b3 + ' | ' + pct(c.dist[3]) + '% | ' +
+        pct(c.dist[2]) + '% | ' + pct(c.dist[1]) + '% | ' + pct(c.first3) + '% | ' +
+        (c.pass ? 'PASS' : '') + ' |');
+    });
+    const pass = s.combos.filter(function (c) { return c.pass; });
+    if (pass.length) {
+      const best = pass.slice().sort(function (a, b) {
+        return Math.abs(a.dist[3] - 25) + Math.abs(a.dist[2] - 50) - (Math.abs(b.dist[3] - 25) + Math.abs(b.dist[2] - 50));
+      })[0];
+      console.log('推荐：3★差 ' + best.t3 + ' / 2★差 ' + best.t2 + ' / 3★拍上限 ' + best.b3 +
+        ' → ' + pct(best.dist[3]) + ' / ' + pct(best.dist[2]) + ' / ' + pct(best.dist[1]) +
+        '；1-1 3★ ' + pct(best.first3) + '%');
+    } else {
+      console.log('推荐：无组合同时满足 N3');
+    }
+    console.log('');
+  }
   if (out.talent) {
     const t = out.talent;
     console.log('== 全通尝试：基准 vs 容错 ==');
@@ -390,6 +514,19 @@ if (AS_JSON) {
     [t.baselineBuggy, t.toleranceBuggy, t.baselineFixed, t.toleranceFixed].forEach(function (r) {
       console.log((r.buggy ? '旧' : '新') + '·' + r.build + ' 胜利星级 3★ ' + pct(r.starDist[3]) +
         '% / 2★ ' + pct(r.starDist[2]) + '% / 1★ ' + pct(r.starDist[1]) + '%');
+    });
+    console.log('');
+  }
+  if (out.farm) {
+    console.log('== 刷星口径（首次通关后重打 N 次，取最佳；容错 build）==');
+    console.log('| 每关重打 | 平均星 | 总星48率 | 全15星章率 | 60星率 | 总对局 |');
+    console.log('|---:|---:|---:|---:|---:|---:|');
+    out.farm.forEach(function (r) {
+      console.log('| ' + r.replayBudget + ' | ' + r.avgStars.toFixed(1) + ' | ' +
+        pct(r.total48Rate) + '% | ' + pct(r.fullChapterRate) + '% | ' + pct(r.full60Rate) + '% | ' + r.totalGames + ' |');
+      console.log('  总星阈值率：' + Object.keys(r.starAt).map(function (t) {
+        return t + '=' + pct(r.starAt[t]) + '%';
+      }).join(' · '));
     });
     console.log('');
   }

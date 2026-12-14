@@ -352,8 +352,10 @@ function timeoutBeat(m, side) {
   submit(m, s, { action: 'stand', guard: guards, gum: false, faceTarget: 'face', gazeTarget: 'throat' });
 }
 
-function matchTimeout(m) {
+function matchTimeout(m, cause) {
   if (m.outcome) return m.outcome;
+  const bySeconds = cause === 'seconds';
+  const label = bySeconds ? '90 秒到' : '18 拍到';
   const A = m.players.A;
   const B = m.players.B;
   let winner = null;
@@ -361,9 +363,10 @@ function matchTimeout(m) {
   if (A.fear > B.fear) { winner = 'B'; detail = 'timeout_B_win'; }
   else if (B.fear > A.fear) { winner = 'A'; detail = 'timeout_A_win'; }
   const reason = winner
-    ? '拍数到：' + (winner === 'A' ? A.name : B.name) + ' 恐惧更低，撑住了。'
-    : '拍数到：双方恐惧相同，记平局，可重试。';
+    ? label + '：' + (winner === 'A' ? A.name : B.name) + ' 恐惧更低，撑住了（第 ' + (m.beat + 1) + ' 拍）。'
+    : label + '：双方恐惧相同，记平局，可重试（第 ' + (m.beat + 1) + ' 拍）。';
   setOutcome(m, 'timeout', detail, winner, reason);
+  m.outcome.timeoutBy = bySeconds ? 'seconds' : 'beats';
   return m.outcome;
 }
 
@@ -718,7 +721,7 @@ function resolveBeat(m) {
 
   if (m.outcome) return;
   if (m.beat >= cfg.rules.maxBeats - 1) {
-    matchTimeout(m);
+    matchTimeout(m, 'beats');
     m.reveal.outcome = m.outcome;
     return;
   }
@@ -805,7 +808,7 @@ function finishReveal(m, data) {
 function nextBeat(m) {
   if (m.outcome) return;
   if (m.beat >= m.cfg.rules.maxBeats - 1) {
-    matchTimeout(m);
+    matchTimeout(m, 'beats');
     return;
   }
   m.beat += 1;
@@ -829,7 +832,7 @@ function snapshot(m, humanSide) {
     return {
       name: p.name,
       tier: p.displayTier,
-      fearDraw: exact ? p.fear : (rules.leakIndex(p.fear) * 25 + innerFraction(p.fear) * 25),
+      fearDraw: exact ? p.fear : (rules.leakIndex(p.fear) * 25 + 12.5),
       retreat: p.retreat,
       breakPart: p.breakPart,
       marks: marks,
@@ -859,7 +862,7 @@ function snapshot(m, humanSide) {
     },
     opp: {
       name: opp.name, tier: opp.displayTier,
-      inner: innerFraction(opp.fear),
+      inner: Math.round(innerFraction(opp.fear) * 4) / 4,
       retreat: opp.retreat,
       lastAction: opp.lastAction, breakPart: opp.breakPart,
       marks: activeMarks(opp, m.beat), guard: opp.guard.slice(),

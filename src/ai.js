@@ -155,7 +155,11 @@ function maskObservation(obs, tier) {
 }
 
 function createAI(tierId, personaId, options) {
-  const tier = tierData[tierId] || tierData.A1;
+  const baseTier = tierData[tierId] || tierData.A1;
+  // 关卡可临时开启连招，用于 3-3 教学；不改变该档位的其他行为。
+  const tier = (!baseTier.allowCombo && options && options.combo)
+    ? Object.assign({}, baseTier, { allowCombo: true })
+    : baseTier;
   const persona = personaData[personaId] || personaData.bluff;
   const p = Object.assign({}, balance.bots[persona.style], {
     bluffRate: tier.errorRate

@@ -7,7 +7,8 @@ const levelsData = require('../data/levels.js');
 
 const LEVELS = levelsData.LEVELS;
 const STAR3_DIFF = 15;
-const STAR3_MAX_BEATS = 12;
+const STAR3_DIFF_FIRST = 12;
+const STAR3_MAX_BEATS = 13;
 const STAR2_DIFF = 8;
 const TOTAL_STAR_TARGET = 48;
 const TOTAL_STAR_POINTS = 3;
@@ -42,10 +43,15 @@ function bestBeatsOf(save, id) {
   return save.progress.bestBeats[id] || 0;
 }
 
-// 恐惧差锚：3★ 胜且对方恐惧−己方 ≥15 且 ≤12 拍；2★ 差 ≥8；1★ 其余胜利。
-function starsForWin(beats, myFear, oppFear) {
+// 恐惧差锚：3★ 胜且对方恐惧−己方 ≥15 且 ≤13 拍；2★ 差 ≥8；1★ 其余胜利。
+// 1-1 序章放宽到差 ≥12（设计允许），拍数上限不变。
+function star3DiffFor(levelId) {
+  return levelId === '1-1' ? STAR3_DIFF_FIRST : STAR3_DIFF;
+}
+
+function starsForWin(beats, myFear, oppFear, levelId) {
   const diff = oppFear - myFear;
-  if (beats <= STAR3_MAX_BEATS && diff >= STAR3_DIFF) return 3;
+  if (beats <= STAR3_MAX_BEATS && diff >= star3DiffFor(levelId)) return 3;
   if (diff >= STAR2_DIFF) return 2;
   return 1;
 }
@@ -69,7 +75,7 @@ function recordWin(save, level, info) {
   const out = { firstClear: false, stars: 0, points: 0, chapterEnd: false, chapterBonus: false, totalStarBonus: false };
   if (!level) return out;
 
-  const winStars = starsForWin(info.beats, info.fear, info.oppFear);
+  const winStars = starsForWin(info.beats, info.fear, info.oppFear, level.id);
   out.stars = winStars;
   if (!isCleared(save, level.id)) {
     save.progress.cleared.push(level.id);
@@ -122,8 +128,10 @@ function overall(save) {
 module.exports = {
   LEVELS: LEVELS,
   STAR3_DIFF: STAR3_DIFF,
+  STAR3_DIFF_FIRST: STAR3_DIFF_FIRST,
   STAR3_MAX_BEATS: STAR3_MAX_BEATS,
   STAR2_DIFF: STAR2_DIFF,
+  star3DiffFor: star3DiffFor,
   TOTAL_STAR_TARGET: TOTAL_STAR_TARGET,
   TOTAL_STAR_POINTS: TOTAL_STAR_POINTS,
   isCleared: isCleared,
