@@ -523,16 +523,30 @@ app.showResult = function () {
   var stars = 0;
   var gained = 0;
   var starsText = '';
+  var rewardNote = '';
+  var rec = null;
   if (!isHotseat) {
     if (win) {
-      var starsRes = campaign.starsForWin(outcome.beats, m.players.A.fear);
+      var starsRes = campaign.starsForWin(outcome.beats, m.players.A.fear, m.players.B.fear);
       stars = starsRes;
-      var rec = campaign.recordWin(app.save, lv, { beats: outcome.beats, fear: m.players.A.fear });
+      rec = campaign.recordWin(app.save, lv, {
+        beats: outcome.beats,
+        fear: m.players.A.fear,
+        oppFear: m.players.B.fear
+      });
       gained = rec.points;
-      starsText = starsRes === 3 ? '恐惧 <25 且 ≤12 拍（占位）'
-        : starsRes === 2 ? '恐惧 <50（占位）' : '首通（占位）';
+      starsText = starsRes === 3
+        ? '恐惧差 ≥' + campaign.STAR3_DIFF + ' · ≤' + campaign.STAR3_MAX_BEATS + ' 拍'
+        : starsRes === 2
+          ? '恐惧差 ≥' + campaign.STAR2_DIFF
+          : '险胜 · 恐惧差 <' + campaign.STAR2_DIFF;
+      var rewardParts = [];
+      if (rec.firstClear) rewardParts.push('首通 +1');
+      if (rec.chapterBonus) rewardParts.push('章末 +2');
+      if (rec.totalStarBonus) rewardParts.push('总星 ' + campaign.TOTAL_STAR_TARGET + '/60 +' + campaign.TOTAL_STAR_POINTS);
+      rewardNote = rewardParts.join(' · ');
       app.persist();
-      if (rec.firstClear) app.toast('首通 ' + lv.id + '：天赋点 +' + rec.points);
+      if (rewardParts.length) app.toast(rewardParts.join(' · ') + '（天赋点 +' + rec.points + '）');
     }
   } else {
     var winnerIndex = outcome.winner === 'A' ? 0 : (outcome.winner === 'B' ? 1 : -1);
@@ -594,6 +608,7 @@ app.showResult = function () {
     names: { A: m.players.A.name, B: m.players.B.name },
     stars: stars,
     starsText: starsText,
+    rewardNote: rewardNote,
     gainedPoints: gained,
     statsLine: '拍数 ' + outcome.beats + ' · 口香糖 ' + (m.players.A.gumUsed + m.players.B.gumUsed) + ' 次 · 人类 ' + m.humanCount + ' 次' +
       (isHotseat ? '' : ' · 最佳 ' + campaign.bestBeatsOf(app.save, lv.id) + ' 拍'),

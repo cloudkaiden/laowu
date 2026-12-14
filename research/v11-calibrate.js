@@ -20,6 +20,8 @@
 const matchApi = require('../src/match.js');
 const aiApi = require('../src/ai.js');
 const levelsData = require('../data/levels.js');
+const playerPolicy = require('./player-policy.js');
+const playerDecision = playerPolicy.playerDecision;
 
 function arg(name, fallback) {
   const hit = process.argv.filter(function (a) { return a.indexOf('--' + name + '=') === 0; })[0];
@@ -30,43 +32,6 @@ const TRIALS = Math.max(20, parseInt(arg('trials', '500'), 10) || 500);
 const SEED = parseInt(arg('seed', '20261214'), 10) || 20261214;
 const AS_JSON = process.argv.indexOf('--json') >= 0;
 const BEFORE = process.argv.indexOf('--before') >= 0;
-
-function playerDecision(obs, rng, level) {
-  const legal = obs.legalActions.filter(function (a) { return a !== 'stand'; });
-  let action = 'stand';
-  const g = obs.g;
-  const r = rng();
-  if (legal.length) {
-    if (g >= 4) {
-      action = r < 0.55 ? 'advance' : (legal.indexOf('roar') >= 0 ? 'roar' : legal[0]);
-    } else if (g === 3) {
-      action = r < 0.3 ? 'advance' : (legal.indexOf('roar') >= 0 ? 'roar' : legal[0]);
-    } else if (g === 2) {
-      if (r < 0.45) action = 'face';
-      else if (legal.indexOf('spine') >= 0 && r < 0.7) action = 'spine';
-      else action = legal.indexOf('roar') >= 0 ? 'roar' : 'face';
-    } else {
-      action = r < 0.5 ? 'face' : (legal.indexOf('spine') >= 0 ? 'spine' : 'face');
-    }
-    if (legal.indexOf(action) < 0) action = legal[0];
-  }
-
-  const guardParts = obs.guardParts;
-  const guards = [];
-  if (obs.myBreak && guardParts.indexOf(obs.myBreak) >= 0) guards.push(obs.myBreak);
-  const order = ['face', 'throat', 'back', 'eye'];
-  for (let i = 0; i < order.length && guards.length < 2; i++) {
-    if (guardParts.indexOf(order[i]) >= 0 && guards.indexOf(order[i]) < 0) guards.push(order[i]);
-  }
-  return {
-    action: action,
-    guard: guards,
-    // 固定默认打法：恐惧 ≥70 时只有 25% 概率嚼口香糖（模拟未背熟 CD 的玩家）。
-    gum: !!(level.gum && obs.gumReady && obs.myFear >= 70 && rng() < 0.25),
-    faceTarget: obs.myBreak && obs.myBreak !== 'back' ? obs.myBreak : 'throat',
-    gazeTarget: 'throat'
-  };
-}
 
 function runLevel(level, levelIndex) {
   const levelForRun = BEFORE ? Object.assign({}, level, { aiMercy: 0 }) : level;

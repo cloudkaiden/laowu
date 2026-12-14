@@ -8,6 +8,7 @@ const R = require('./render.js');
 const rules = require('./rules.js');
 const strings = require('../data/strings.js');
 const levelsData = require('../data/levels.js');
+const campaign = require('./campaign.js');
 const talents = require('./talent.js');
 const COL = R.COL;
 
@@ -184,7 +185,8 @@ function drawLevelSelect(app) {
   }
 
   const overall = app.overall();
-  R.txt(ctx, '总进度 ' + overall.cleared + '/' + overall.total + ' · ★' + overall.stars, W / 2, H - 34, 9, COL.faint, 'center', '400');
+  R.txt(ctx, '总进度 ' + overall.cleared + '/' + overall.total + ' · ★' + overall.stars + '/60 · 总星 ' +
+    campaign.TOTAL_STAR_TARGET + ' 得 +' + campaign.TOTAL_STAR_POINTS, W / 2, H - 34, 8.5, COL.faint, 'center', '400');
 }
 
 /* ---------- 关卡简报 ---------- */
@@ -844,7 +846,8 @@ function drawResult(app) {
     R.txt(ctx, '★★★'.slice(0, res.stars) + '☆☆☆'.slice(0, 3 - res.stars), x + 22, sy + 8, 18, COL.yellow, 'left', '700');
     R.txt(ctx, res.starsText, x + 100, sy + 8, 9, COL.dim, 'left', '500');
     if (res.gainedPoints) R.txt(ctx, '天赋点 +' + res.gainedPoints, x + w - 22, sy + 8, 9, COL.purple, 'right', '600');
-    sy += 26;
+    if (res.rewardNote) R.txt(ctx, res.rewardNote, x + 100, sy + 21, 8, COL.purple, 'left', '500');
+    sy += res.rewardNote ? 38 : 26;
   }
   R.txt(ctx, res.statsLine, x + 22, sy + 6, 8.5, COL.faint, 'left', '500');
   sy += 20;
